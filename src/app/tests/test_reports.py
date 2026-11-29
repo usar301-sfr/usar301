@@ -7,6 +7,7 @@ async def main():
         errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("file://"+__import__('os').getcwd()+"/Index.html"); await pg.wait_for_timeout(800)
         await pg.click("#siManual"); await pg.fill("#siName", "Chris Savage"); await pg.fill("#siUnit", "Eng. 306"); await pg.click("#siGo"); await pg.wait_for_timeout(300)
+        await pg.evaluate("go('admin')"); await pg.fill('#admPin','0000'); await pg.click('#admGo'); await pg.wait_for_timeout(300)  # prices need the admin PIN (demo 0000)
         await pg.evaluate("""(async()=>{
           await submit({action:'USED',lines:[{id:'I001',qty:12},{id:'I008',qty:2},{id:'I003',qty:3}],kind:'Incident',details:'461 Navona Dr – 11/19',incident:'2026-0268581',notes:''});
           await submit({action:'RETURNED',lines:[{id:'I001',qty:3}],kind:'Incident',details:'461 Navona Dr – 11/19',incident:'2026-0268581',notes:''});

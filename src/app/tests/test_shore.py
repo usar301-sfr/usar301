@@ -6,6 +6,7 @@ async def main():
         pg = await b.new_page(viewport={"width":390,"height":844}, device_scale_factor=2); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("file://"+__import__('os').getcwd()+"/Index.html"); await pg.wait_for_timeout(800)
         await pg.click("#siManual"); await pg.fill("#siName","Chris Savage"); await pg.click("#siGo"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("go('admin')"); await pg.fill('#admPin','0000'); await pg.click('#admGo'); await pg.wait_for_timeout(300)  # prices need the admin PIN (demo 0000)
         # compute every shore type with defaults
         res = await pg.evaluate("""SHORES.map(d=>{ const st=sbState(); const p={...st.v,size:d.sizes[0],stock:'best'}; try{ const R=sbCompute(d,p);
           return d.name+' | boards '+R.lumber.map(g=>g.size+':'+(g.plan?g.plan.length:'X')).join(',')+' | sheets '+R.sheets+' | from '+R.from.map(f=>f.q+' '+f.label).join(';')+' | $'+R.wholeCost.toFixed(2)+'/$'+R.lenCost.toFixed(2)+(R.warn.length?' | ⚠ '+R.warn.join(' / '):''); }catch(e){ return d.name+' ERROR '+e.message; } })""")

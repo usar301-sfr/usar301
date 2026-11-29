@@ -7,6 +7,7 @@ async def main():
         pg = await ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("file://"+__import__('os').getcwd()+"/Index.html"); await pg.wait_for_timeout(800)
         await pg.click("#siManual"); await pg.fill("#siName","Chris Savage"); await pg.click("#siGo"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("go('admin')"); await pg.fill('#admPin','0000'); await pg.click('#admGo'); await pg.wait_for_timeout(300)  # prices need the admin PIN (demo 0000)
         await pg.evaluate("S.ctx.kind='Incident'; S.ctx.details='Trench collapse 11/25'; S.ctx.incident='2026-0300001'")
         await pg.evaluate("go('inventory')"); await pg.evaluate("S.items.forEach(i=>secState[i.loc]=true); render()")
         sc = await pg.evaluate("S.items.find(x=>x.item==='Shoring Cache').id")

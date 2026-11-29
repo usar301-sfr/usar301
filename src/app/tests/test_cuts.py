@@ -6,6 +6,7 @@ async def main():
         pg = await b.new_page(viewport={"width":390,"height":844}, device_scale_factor=2); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("file://"+__import__('os').getcwd()+"/Index.html"); await pg.wait_for_timeout(800)
         await pg.click("#siManual"); await pg.fill("#siName","Chris Savage"); await pg.click("#siGo"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("go('admin')"); await pg.fill('#admPin','0000'); await pg.click('#admGo'); await pg.wait_for_timeout(300)  # prices need the admin PIN (demo 0000)
         print(await pg.evaluate("CUTS.map(c=>{const x=cutCost(c); return c.name+': '+(x?x.src+' $'+x.stock+'/'+x.per+' = $'+x.price.toFixed(3):'none')})"))
         sc=await pg.evaluate("S.items.find(x=>x.item==='Shoring Cache').id"); dg=await pg.evaluate("S.items.find(x=>x.item==='Double Gussets').id")
         I="kind:'Incident',details:'Trench',incident:'1'"

@@ -53,7 +53,8 @@ Claude cannot deploy Apps Script. After editing `src/app/Code.gs`, send the file
 - Kit piece lines `{id, qty, piece, note}` log as "Kit piece: X · note" with **no** onHand change.
 - Holders: notes `Issued to: …` / `Returned by: …`; squads written `Squad: Name`; TRANSFER notes `From: A · To: B`.
 - Shore Builder: `use=0.893` = fraction of a board used (length-used charge); `nocharge` = inventory-only; nail boxes `box=left/per`.
-- Prices are admin-only in the UI (`canCost()`); Reports is admin-only.
+- Prices are admin-only in the UI (`canCost()`) and need the admin **PIN unlock** (`S.adm.ok` for that same name), not just an admin's name typed at sign-in; Reports is admin-only. Not-yet-unlocked admins see a 🔒 `costLock()` prompt. Tests that check prices/Reports sign in as Chris Savage, then unlock with demo PIN 0000 (`go('admin')` → `#admPin` → `#admGo`).
+- Prices still reach every phone in the data (`getData`) and the seed baked into the public page – the UI hides them; it is not a hard security boundary.
 - The page keeps the user's current incident/training in localStorage (`usar301_ctx`), kept until "Done" or 5 quiet days.
 
 ## Testing in the page

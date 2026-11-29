@@ -611,7 +611,10 @@ const MENU = [
   ['Help', [['tickets','Ideas & Issues','💡'],['cuts','Shoring Cut Sheet','📐'],['help','How to use','❓']]]
 ];
 // Prices and costs are shown to admins only – crews just build and log
-const canCost = () => isAdmin();
+// Prices need a PIN-unlocked admin, not just an admin's name typed at sign-in
+const canCost = () => isAdmin() && !!(S.adm && S.adm.ok && S.adm.n===S.me.name);
+const costLock = () => isAdmin() && !canCost() ? `<div class="card noprint costlock" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1;min-width:180px">🔒 Prices are hidden until you unlock Admin with your PIN.</span><button class="btn dark" data-unlock>Unlock Admin</button></div>` : '';
+const wireUnlock = () => document.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=()=>go('admin'));
 const isAdmin = () => !!(S.me && S.apiv>=3 && (S.admins||[]).some(n=>n.toLowerCase()===S.me.name.toLowerCase()));
 function drawMenu(){
   const MN = MENU.map(([h,ls])=>[h, ls.filter(([r])=>r!=='reports'||canCost())]);
@@ -1019,6 +1022,7 @@ cuts(){
   return `<div class="printhead"><img alt="" src="data:image/png;base64,__PATCH__"><div><b style="font-family:var(--head);font-size:22px">USAR 301 – Shoring Cut Sheet</b><div class="muted" style="font-size:12px">Sizes per USACE US&amp;R Field Operations Guide (FOG, Ed. 9) · costs from lumber prices on file · printed ${esc(new Date().toLocaleDateString('en-US'))}</div></div></div>
   <h1 class="noprint">Shoring Cut Sheet</h1>
   <p class="sub">Standard sizes for wedges, gussets and sole plates from the <b>USACE US&amp;R Structures Specialist Field Operations Guide (FOG, Ed. 9, 2021)</b>${canCost()?', and what each one costs based on the lumber and plywood prices on file. When a piece is logged as used, Reports charges it at this cost':''}.</p>
+  ${costLock()}
   ${rows.map(({c,cc})=>`<div class="card cutcard"><div class="row" style="align-items:flex-start"><div style="flex:1"><h3 style="margin:0">${esc(c.name)}</h3><div class="muted" style="font-weight:700;font-size:13.5px;margin-top:2px">${esc(c.size)}</div></div>
       ${canCost()?`<div class="cutprice">${cc?money(cc.price):'—'}<span>each</span></div>`:''}</div>
     <div class="cutgrid"><span>Cut</span><b>${esc(c.block)}</b>
@@ -1075,7 +1079,7 @@ history(){
 },
 reports(){
   const R=S.rep;
-  if(!canCost()) return `<h1>Reports</h1><div class="empty">Reports with costs are for admins. Use <b>History</b> to see what was used on any incident or training.</div>`;
+  if(!canCost()) return `<h1>Reports</h1>${costLock()}<div class="empty">Reports with costs are for admins. Use <b>History</b> to see what was used on any incident or training.</div>`;
   if(!R.all){ loadReport(); return `<h1>Reports</h1><div class="empty">${R.err?esc(R.err):'Loading the full log…'}</div>`; }
   const evs=repEvents(R.all);
   if(R.mode==='event' && !R.ev && evs.length) R.ev=evs[0].key;
@@ -1824,7 +1828,7 @@ admin(){
   const as=$('#asSave'); if(as) as.onclick=async()=>{ const rows=Object.entries(A.asg).filter(([,a])=>a.shift||String(a.unit).trim()).map(([loc,a])=>({loc,shift:a.shift,unit:String(a.unit).trim(),every:a.every===''?'':Number(a.every)||''}));
     if(await adminCall('saveAssignments',rows)){ A.asg=null; toast(rows.length+' section'+(rows.length===1?'':'s')+' assigned'); } };
 },
-cuts(){ const b=$('#cutPrint'); if(b) b.onclick=()=>window.print(); const s=$('#cutShore'); if(s) s.onclick=()=>openShoreBuilder(); },
+cuts(){ wireUnlock(); const b=$('#cutPrint'); if(b) b.onclick=()=>window.print(); const s=$('#cutShore'); if(s) s.onclick=()=>openShoreBuilder(); },
 history(){
   const Hs=S.hist;
   document.querySelectorAll('[data-htab]').forEach(b=>b.onclick=()=>{ Hs.tab=b.dataset.htab; render(); });
@@ -1904,7 +1908,7 @@ weather(){
     wxSetLoc({lat:+x.latitude.toFixed(4), lon:+x.longitude.toFixed(4), name:`${x.name}, ${(x.admin1_code||x.admin1||'').slice(0,20)}`.replace(/, $/,''), src:'search'}); });
 },
 reports(){
-  const R=S.rep; if(!R.all||!canCost()) return;
+  wireUnlock(); const R=S.rep; if(!R.all||!canCost()) return;
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ R.mode=b.dataset.rm; render(); });
   document.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>{ R.kind=b.dataset.rk; render(); });
   document.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{ const n=new Date(), y=n.getFullYear(), k=b.dataset.rq;
