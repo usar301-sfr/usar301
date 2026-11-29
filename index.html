@@ -131,6 +131,12 @@ h2.hh{font-size:26px;margin:22px 0 10px;letter-spacing:.6px}
 .actpick.inc{border-color:#1f4f8f;background:#f3f7fd}.actpick.trn{border-color:#5b3fb0;background:#f6f3ff}.actpick>span:first-child{font-size:20px}
 .apt{display:flex;flex-direction:column;min-width:0}.apt b{font-size:15px;overflow-wrap:anywhere}.apt small{font-size:12.5px;color:var(--muted)}
 .ornew{text-align:center;font-size:12px;color:var(--muted);margin:10px 0 -4px;text-transform:uppercase;letter-spacing:.06em}
+.onstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}.onstats div{background:#fff;border:1.5px solid #e1e6eb;border-radius:12px;padding:10px;text-align:center}
+.onstats b{display:block;font-size:26px;line-height:1.1}.onstats span{font-size:12px;color:var(--muted)}
+.onh{display:flex;align-items:center;gap:8px;font-size:16px;margin:16px 2px 8px}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.dot.g{background:#1f9d4c}.dot.a{background:#e3a21a}.dot.n{background:#aab3bd}
+.onrow{display:flex;gap:12px;align-items:flex-start;padding:10px 14px}.onav{flex:0 0 40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:#aab3bd;position:relative}
+.onav.g{background:#1f7a3a}.onav.a{background:#c98a0c}.onav.g::after{content:'';position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#2fd06a;border:2px solid #fff}
+.onev{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f4;font-size:14px}.onev:last-child{border-bottom:0}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid #d8dee5;border-radius:10px;margin:0 0 8px;font-size:15px;cursor:pointer}.chk input{width:20px;height:20px;flex:none;margin-top:1px}
 .lochd .secbad.low{background:#ffefc7;color:#7a4f00}
 .lochd .secbad{font-family:var(--body,inherit);font-size:13px;font-weight:800;letter-spacing:.2px;text-transform:none;background:#fde0dc;color:#9b1c13;border-radius:10px;padding:2px 8px}
@@ -364,7 +370,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1795799773";
+<script>window.USAR301_BUILD="1795918622";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -416,6 +422,16 @@ const demo = {
   async getTickets(){ return this.load().tickets||[]; },
   async updateTicket(a,id,st,rp){ const who=this.auth(a); const d=this.load(); const x=(d.tickets||[]).find(t=>t.id===id); if(!x) throw new Error('Ticket not found'); Object.assign(x,{status:st, reply:rp||'', updated:new Date().toISOString(), updatedBy:who}); this.save(d); return d.tickets; },
   // preview only: admin PIN is 0000
+  async ping(me){ if(me&&me.name){ const d=this.load(); d.pres=d.pres||{}; const o=d.pres[me.dev]&&d.pres[me.dev].name===me.name? d.pres[me.dev] : {first:Date.now()};
+    d.pres[me.dev]={...me, first:o.first, last:Date.now()}; this.save(d); } return true; },
+  async signEvent(me, ev){ const d=this.load(); d.signins=d.signins||[]; d.signins.unshift({ts:new Date().toISOString(), ev:ev==='OUT'?'Signed out':'Signed in', name:me.name, unit:me.unit, device:me.device});
+    d.pres=d.pres||{}; if(ev==='OUT') delete d.pres[me.dev]; this.save(d); if(ev!=='OUT') this.ping(me); return true; },
+  async getPresence(a){ this.auth(a); const d=this.load(), now=Date.now(), m=d.pres||{};
+    const demoCrew=[{dev:'demo-a',name:'Brett Medlock',unit:'Eng. 301 · A Shift',device:'iPhone',screen:'Log Used / Returned',on:'🎓 Collapse drill',first:now-52*60e3,last:now-40e3},
+      {dev:'demo-b',name:'Chad Lobo',unit:'Special Operations',device:'iPhone',screen:'Check-Off',on:'',first:now-3*3600e3,last:now-14*60e3},
+      {dev:'demo-c',name:'Josh Harper',unit:'Ladder 301 · A Shift',device:'Android',screen:'Overview',on:'',first:now-5*3600e3,last:now-3.2*3600e3}];
+    const list=[...Object.entries(m).map(([k,v])=>({dev:k,...v})), ...demoCrew].sort((x,y)=>y.last-x.last);
+    return {now, list, events:(d.signins||[]).slice(0,60)}; },
   auth(a){ if(!a||!['chris savage','chad lobo'].includes(String(a.name||'').toLowerCase())||String(a.pin)!=='0000') throw new Error('Wrong PIN, or not an admin'); return a.name; },
   alog(d,who,id,item,notes){ d.log.unshift({ts:new Date().toISOString(), action:'ADMIN', id:id||'', item, qty:'', after:'', incident:'', name:who, unit:'Admin', notes, kind:'Admin', details:''}); },
   async adminLogin(a){ this.auth(a); return true; },
@@ -450,7 +466,10 @@ const demo = {
   }
 };
 const api = {
-  getData: () => LIVE ? gas('getData') : demo.getData(),
+  getData: () => LIVE ? gas('getData', S.apiv>=6? meBeat() : undefined) : demo.getData(),
+  ping: () => LIVE ? gas('ping', meBeat()) : demo.ping(meBeat()),
+  signEvent: (ev) => LIVE ? gas('signEvent', meBeat(), ev) : demo.signEvent(meBeat(), ev),
+  getPresence: (a) => LIVE ? gas('getPresence', a) : demo.getPresence(a),
   logEntry: (e) => LIVE ? gas('logEntry', e) : demo.logEntry(e),
   fullLog: () => LIVE ? gas('getFullLog') : demo.getData().then(d=>d.log),
   adminLogin: (a) => LIVE ? gas('adminLogin', a) : demo.adminLogin(a),
@@ -477,7 +496,7 @@ async function wxDirect(lat,lon){
 function syncMe(){ if(!S.me||!S.crew) return; const c=S.crew.find(c=>c.name===S.me.name); if(!c) return;
   const u=c.shift==='Staff'||!c.shift? c.unit : `${c.unit} · ${c.shift} Shift`; if(u!==S.me.unit){ S.me.unit=u; S.me.shift=c.shift; sset('usar301_me', JSON.stringify(S.me)); } }
 const CTX_KEEP = 5*24*3600e3;   // a call / training stays 'going' until 5 days with no entries (multi-day events)
-const S = { tk:{list:null, loading:false, filter:'open', form:{type:'Idea', where:'Whole app', priority:'Normal', title:'', details:''}}, hist:{tab:'Incident', q:'', ev:null}, adm:(()=>{ try{ const s=JSON.parse(sessionStorage.getItem('usar301_adm')||'null'); return s? {n:s.n, pin:s.p, ok:true, tab:'items', q:''} : {tab:'items', q:''}; }catch(e){ return {tab:'items', q:''}; } })(), ctx:(()=>{ try{ const c=JSON.parse(localStorage.getItem('usar301_ctx')||'null'); if(c&&c.kind&&Date.now()-(c.ts||0)<CTX_KEEP) return {action:'USED', kind:c.kind, details:c.details||'', incident:c.incident||''}; }catch(e){} return {action:'USED', kind:'', details:'', incident:''}; })(), items:[], log:[], me: (()=>{ const m=JSON.parse(sget('usar301_me')||'null'); if(m && m.unit===undefined) m.unit=''; return m; })(), route:'home',
+const S = { pres:{data:null, loading:false, more:false, at:0}, tk:{list:null, loading:false, filter:'open', form:{type:'Idea', where:'Whole app', priority:'Normal', title:'', details:''}}, hist:{tab:'Incident', q:'', ev:null}, adm:(()=>{ try{ const s=JSON.parse(sessionStorage.getItem('usar301_adm')||'null'); return s? {n:s.n, pin:s.p, ok:true, tab:'items', q:''} : {tab:'items', q:''}; }catch(e){ return {tab:'items', q:''}; } })(), ctx:(()=>{ try{ const c=JSON.parse(localStorage.getItem('usar301_ctx')||'null'); if(c&&c.kind&&Date.now()-(c.ts||0)<CTX_KEEP) return {action:'USED', kind:c.kind, details:c.details||'', incident:c.incident||''}; }catch(e){} return {action:'USED', kind:'', details:'', incident:''}; })(), items:[], log:[], me: (()=>{ const m=JSON.parse(sget('usar301_me')||'null'); if(m && m.unit===undefined) m.unit=''; return m; })(), route:'home',
   inv:{q:'', cat:'All', st:'All'}, logf:{q:'', a:'All'}, quick:null, check:null, crew:CREW_SEED,
   wx:{loc:(()=>{ try{ return JSON.parse(sget('usar301_wx')||'null'); }catch(e){ return null; } })() || {lat:33.0185, lon:-80.1756, name:'Summerville, SC', src:'default'}, data:null, at:0, loading:false, err:'', msg:'', results:null},
   rep:{charge:(()=>{ try{ return localStorage.getItem('usar301_charge')||'board'; }catch(e){ return 'board'; } })(), mode:'range', ev:'', from:new Date().getFullYear()+'-01-01', to:'', kind:'All', all:null, loading:false, err:''} };
@@ -541,7 +560,7 @@ async function refresh(silent){
   try{
     const d = await api.getData(); lastSync=new Date();
     const sig = JSON.stringify([d.items.map(i=>[i.id,i.onHand,i.full,i.item,i.loc]), d.log.length, d.log[0]&&d.log[0].ts]);
-    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 5; S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
+    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
     if(sig!==lastSig || !silent) S.rep.all=null;
     if(!silent || sig!==lastSig) render();
     lastSig=sig;
@@ -551,7 +570,9 @@ async function refresh(silent){
 /* auto-refresh every 30 s – skipped while someone is filling out a form */
 const busy = () => ['quick','checkoff'].includes(S.route) || $('#sheet').classList.contains('open') ||
   (document.activeElement && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) || document.hidden;
-setInterval(()=>{ if(!busy()){ refresh(true); if(S.route==='weather') loadWx(); } }, 30000);
+setInterval(()=>{ if(!busy()){ refresh(true); if(S.route==='weather') loadWx(); if(S.route==='online') loadPresence(); } }, 30000);
+/* while someone is filling out a form the 30-s refresh pauses – still let admins see they're on */
+setInterval(()=>{ if(S.me && S.apiv>=6 && !document.hidden && busy()) api.ping().catch(()=>{}); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !busy()) refresh(true); });
 $('#refreshBtn').onclick = ()=>refresh(false);
 $('#homeBtn').onclick = ()=>go('home');
@@ -601,7 +622,7 @@ const canCost = () => isAdmin();
 const isAdmin = () => !!(S.me && S.apiv>=3 && (S.admins||[]).some(n=>n.toLowerCase()===S.me.name.toLowerCase()));
 function drawMenu(){
   const MN = MENU.map(([h,ls])=>[h, ls.filter(([r])=>r!=='reports'||canCost())]);
-  if(isAdmin()) MN.push(['Admin',[['admin','Admin','⚙️']]]);
+  if(isAdmin()) MN.push(['Admin',[['admin','Admin','⚙️'],['online',"Who's Logged In",'🟢']]]);
   const ini = S.me? S.me.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase() : '?';
   const badge = r => r==='tickets'&&isAdmin()&&S.ticketsOpen? `<span class="mbadge">${S.ticketsOpen} new</span>` : r==='squads'&&Object.keys(allHolders()).length? `<span class="mbadge blue">${Object.values(allHolders()).reduce((a,x)=>a+x.reduce((b,[,q])=>b+q,0),0)} out</span>` : '';
   $('#drawer').innerHTML = `<div class="mhead"><div class="mav">${esc(ini)}</div><div style="min-width:0"><b>${S.me?esc(S.me.name):'Not signed in'}</b><div>${S.me&&S.me.unit?esc(S.me.unit):''}</div>
@@ -612,7 +633,13 @@ function drawMenu(){
   $('#swapUser').onclick = e=>{ e.preventDefault(); closeDrawer(); signIn(()=>render()); };
   const so=$('#signOut'); if(so) so.onclick = e=>{ e.preventDefault(); signOut(); };
 }
-function signOut(){ const n=S.me&&S.me.name; S.me=null; sset('usar301_me','null');
+/* who-is-on check-in: which phone, who, what screen, what call */
+const DEV_ID = (()=>{ try{ let d=localStorage.getItem('usar301_dev'); if(!d){ d='d'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); localStorage.setItem('usar301_dev',d); } return d; }catch(e){ return 'nostore'; } })();
+const DEV_NAME = (()=>{ const u=navigator.userAgent||''; return /iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'Android':'Android tablet'):/Macintosh/.test(u)?('ontouchend' in document?'iPad':'Mac'):/Windows/.test(u)?'Windows PC':/CrOS/.test(u)?'Chromebook':'Computer'; })();
+function meBeat(){ if(!S.me) return null; const mi=MENU.flatMap(([,l])=>l).find(([r])=>r===S.route);
+  return {name:S.me.name, unit:S.me.unit||'', dev:DEV_ID, device:DEV_NAME+(SANDBOX?' (sandbox)':''), screen: mi? mi[1] : S.route==='admin'?'Admin':S.route==='online'?"Who's Logged In":S.route,
+    on: ctxReady()? (S.ctx.kind==='Training'?'🎓 ':'🚒 ')+S.ctx.details : ''}; }
+function signOut(){ const n=S.me&&S.me.name; if(S.me&&S.apiv>=6) api.signEvent('OUT').catch(()=>{}); S.me=null; sset('usar301_me','null');
   S.adm={tab:'items', q:''}; try{ sessionStorage.removeItem('usar301_adm'); }catch(e){}
   S.check=null; closeDrawer(); closeSheet(); S.route='home'; window.scrollTo(0,0); render(); toast((n?n+' signed out':'Signed out')); }
 function openDrawer(){ drawMenu(); $('#drawer').classList.add('open'); $('#drawerBg').style.display='block'; }
@@ -654,7 +681,7 @@ function signIn(after){
   const shifts=[...new Set(S.crew.map(c=>c.shift))].sort((a,b)=>(a==='Staff')-(b==='Staff')||a.localeCompare(b));
   const st={shift: S.me?.shift && shifts.includes(S.me.shift) ? S.me.shift : shifts[0], q:'', manual:false};
   const pick=(c)=>{ S.me={name:c.name, unit:c.shift==='Staff'||!c.shift? c.unit : `${c.unit} · ${c.shift} Shift`, shift:c.shift};
-    sset('usar301_me', JSON.stringify(S.me)); closeSheet(); toast('Signed in as '+c.name); after&&after(); };
+    sset('usar301_me', JSON.stringify(S.me)); closeSheet(); toast('Signed in as '+c.name); if(S.apiv>=6) api.signEvent('IN').catch(()=>{}); after&&after(); };
   const list=()=>{
     const q=st.q.trim().toLowerCase();
     const rows=S.crew.filter(c=> q ? (c.name+' '+c.unit).toLowerCase().includes(q) : c.shift===st.shift);
@@ -877,6 +904,30 @@ checkoff(){
 
   <div style="height:12px"></div>
   <button class="btn primary block" id="cSave" ${tcDone?'':'disabled'}>${tcDone?`Submit check-off (truck check + ${done} item${done===1?'':'s'} counted)`:'Finish the Truck Check at the top to submit'}</button>`;
+},
+online(){
+  if(!isAdmin()) return `<h1>Who's Logged In</h1><div class="empty">Admins only.</div>`;
+  if(S.apiv<6) return `<h1>Who's Logged In</h1><div class="empty">This needs the latest Google update (Code.gs). Paste it in Apps Script, then Deploy ▸ Manage deployments ▸ ✏️ ▸ New version.</div>`;
+  if(!S.adm.ok) return `<h1>Who's Logged In</h1><div class="card" style="max-width:420px"><p style="margin:0 0 10px">Unlock Admin with your PIN to see who's on.</p><button class="btn primary block" id="onUnlock">Unlock Admin</button></div>`;
+  const P=S.pres; if(!P.data&&!P.loading) loadPresence();
+  if(!P.data) return `<h1>Who's Logged In</h1><div class="empty">${P.err?esc(P.err):'Loading…'}</div>`;
+  const now=Date.now(), skew=now-P.data.now, age=x=>now-(x.last+skew);
+  const act=P.data.list.filter(x=>age(x)<=2.5*60e3), idleL=P.data.list.filter(x=>age(x)>2.5*60e3&&age(x)<=30*60e3), earlier=P.data.list.filter(x=>age(x)>30*60e3);
+  const row=(x,cls)=>{ const ini=x.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+    return `<div class="card onrow"><div class="onav ${cls}">${esc(ini)}</div><div style="flex:1;min-width:0"><b>${esc(x.name)}</b>${S.me&&x.name===S.me.name&&x.dev===DEV_ID?' <span class="muted" style="font-size:12px">(you)</span>':''}
+      <div class="muted" style="font-size:12.5px">${esc(x.unit||'')}${x.unit?' · ':''}${esc(x.device||'')}</div>
+      <div style="font-size:13px;margin-top:3px">${cls==='g'?'On <b>'+esc(x.screen||'the app')+'</b>':'Last seen '+esc(agoTxt(x.last+skew))+(x.screen?' on '+esc(x.screen):'')}${x.on?` · ${esc(x.on)}`:''}</div>
+      <div class="muted" style="font-size:11.5px">Opened the app ${esc(new Date(x.first+skew).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}))}</div></div></div>`; };
+  const ev=P.data.events;
+  return `<h1>Who's Logged In <small>Admins only</small></h1>
+  <div class="onstats"><div><b>${act.length}</b><span>Active now</span></div><div><b>${idleL.length}</b><span>Idle</span></div><div><b>${earlier.length}</b><span>Earlier (6 h)</span></div></div>
+  <h2 class="onh"><span class="dot g"></span>Active now</h2>${act.length?act.map(x=>row(x,'g')).join(''):'<div class="empty" style="padding:12px">No one has the app open right now.</div>'}
+  ${idleL.length?`<h2 class="onh"><span class="dot a"></span>Idle – app in the background</h2>`+idleL.map(x=>row(x,'a')).join(''):''}
+  ${earlier.length?`<h2 class="onh"><span class="dot n"></span>Earlier today</h2>`+earlier.map(x=>row(x,'n')).join(''):''}
+  <h2 class="onh" style="margin-top:20px">Sign-ins &amp; sign-outs</h2>
+  ${ev.length? `<div class="card" style="padding:4px 12px">${ev.slice(0,P.more?60:12).map(e=>`<div class="onev"><span class="${/out/i.test(e.ev)?'muted':''}">${/out/i.test(e.ev)?'↩':'→'} <b>${esc(e.name)}</b> ${esc(String(e.ev).toLowerCase())}</span><span class="muted">${esc(new Date(e.ts).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></div>`).join('')}</div>
+    ${ev.length>12&&!P.more?'<button class="btn block" id="onMore" style="margin-top:8px">Show more</button>':''}` : '<div class="empty" style="padding:12px">No sign-ins recorded yet.</div>'}
+  <p class="muted" style="font-size:12px;margin-top:14px">Phones check in about every 30–60 seconds while the app is open. "Idle" means the app was put away or the phone locked. The full sign-in record is on the <b>Sign-ins</b> tab of the Google Sheet. Refreshes every 30 s · updated ${esc(hhmm(new Date(P.at)))}.</p>`;
 },
 closeout(){
   if(S.apiv<5) return `<h1>Close Out</h1><div class="empty">Closing out needs the latest Google update. Ask Chief Savage or Chad Lobo.</div>`;
@@ -1807,6 +1858,10 @@ function ctxSheet(){
       document.querySelectorAll('[data-new]').forEach(x=>x.onclick=()=>{ S.ctx.kind=x.dataset.new; S.ctx.details=''; S.ctx.incident=''; S.ctxEdit=true; S.quick&&(S.quick.action='USED'); closeSheet(); go('quick'); setTimeout(()=>{ const d=$('#qDet')||$('#lDet'); if(d) d.focus(); },150); });
     }); };
   draw(); }
+async function loadPresence(){ const P=S.pres; if(P.loading||!S.adm.ok) return; P.loading=true;
+  try{ P.data=await api.getPresence({name:S.me.name, pin:S.adm.pin}); P.at=Date.now(); P.err=''; }
+  catch(e){ P.err='Could not load: '+(e.message||e); if(/PIN|admin/i.test(String(e.message))){ S.adm.ok=false; } }
+  P.loading=false; if(S.route==='online') render(); }
 function coOut(key){ const rows=S.log.filter(l=>repKey(l)===key && !['COUNT','CHECK','ADMIN'].includes(l.action)); const H=evHolders(rows);
   const list=[]; Object.entries(H.out).forEach(([h,o])=>Object.entries(o).forEach(([id,q])=>{ if(q>0){ const it=S.items.find(i=>i.id===id); list.push({h, item:it?it.item:id, q}); } }));
   return {n:list.reduce((a,x)=>a+x.q,0), list}; }
@@ -2029,6 +2084,10 @@ function itemSheet(id, opt){
 }
 
 const BIND = {
+online(){
+  const u=$('#onUnlock'); if(u) u.onclick=()=>go('admin');
+  const m=$('#onMore'); if(m) m.onclick=()=>{ S.pres.more=true; render(); };
+},
 closeout(){
   const open=activeEvents(true), cm=closedMap(), cut=Date.now()-14*864e5;
   const closed=Object.values(repEvents(S.log).reduce((a,e)=>(a[e.key]=e,a),{})).filter(e=>cm[e.key]&&cm[e.key].closed&&cm[e.key].t>cut).sort((a,b)=>cm[b.key].t-cm[a.key].t);
