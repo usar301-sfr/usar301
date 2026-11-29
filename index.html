@@ -21,6 +21,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
+/* iPhone/iPad Safari zooms the page when a field under 16px gets focus – keep fields at 16px on touch screens */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
 header.top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;
   padding:calc(env(safe-area-inset-top) + 8px) 14px 8px}
 header.top img{width:30px;height:33px;object-fit:contain;background:#fff;border-radius:6px;padding:1px}
@@ -326,7 +328,7 @@ table.rp th:first-child{text-align:left}
 table.rp td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
 table.rp td:first-child{text-align:left}
 table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-weight:700}
-.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.rgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0}.rgrid input{min-width:0}
 .rgrid label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:3px}
 .rgrid input,.rsel{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:inherit;font-size:15px;background:#fff}
 .rsum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
@@ -370,7 +372,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1795918622";
+<script>window.USAR301_BUILD="1795920619";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
