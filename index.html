@@ -372,7 +372,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1795993389";
+<script>window.USAR301_BUILD="1795994071";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -1292,7 +1292,12 @@ function fogPages(ref){ const out=[];
     else if(/^\d+-\d+$/.test(part)) out.push(part); });
   return out; }
 // Section-wide FOG pages, shown as a link under that section's heading in the shore picker.
-const FOG_GROUP = { Rakers: { name:'Raker basics – angle, length, bracing, anchoring', ref:'FOG p. 3-2 to 3-10, 3-14, 3-15, 3-25' } };
+const FOG_INSERT = { name:'Insertion point – height, angle & raker length', ref:'FOG p. 3-4, 3-5, 3-10' };
+const FOG_GROUP = { Rakers: [ { name:'Raker basics – angle, length, bracing, anchoring', ref:'FOG p. 3-2 to 3-10, 3-14, 3-15, 3-25' }, FOG_INSERT ] };
+// Small FOG link shown beside a measurement box's label
+const FOG_FIELD = { ih: FOG_INSERT, ih2: FOG_INSERT };
+function sbLabel(k,f){ const fg=FOG_FIELD[k];
+  return `<label class="f" style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><span>${f.label}</span>${fg?`<a class="fogfld" href="${esc(fogLink(fg))}" target="_blank" rel="noopener" style="flex:none;text-transform:none;letter-spacing:0;font-size:13px;font-weight:800;color:#15202b;text-decoration:none;border:1.5px solid #15202b;border-radius:8px;padding:4px 8px">📖 FOG ${esc(fg.ref.replace(/^FOG p\.\s*/,''))} ›</a>`:''}</label>`; }
 function fogLink(def){ const p=fogPages(def.ref); return p.length? FOG_VIEW+'?p='+p.join(',')+'&t='+encodeURIComponent(def.name) : ''; }
 
 const SHORES = [
@@ -1525,8 +1530,8 @@ function openShoreBuilder(){
     const p={...st.v, stock:st.stock}, missing=def.f.filter(k=>SB_MEASURED.includes(k)&&!(Number(st.v[k])>0));
     let R=null, err=''; if(!missing.length){ try{ R=sbCompute(def,p); }catch(e){ err=String(e.message||e); } }
     const ftIn=(k,f)=>{ const blank=!(Number(st.v[k])>0), v=Number(st.v[k])||0, F=Math.floor(v/12), I=Math.round((v-F*12)*2)/2;
-      if(sbUnit()==='in') return `<label class="f">${f.label}</label><div class="ftin"><input class="in" inputmode="decimal" data-sbi="${k}" value="${blank?'':Math.round(v*2)/2}" placeholder="inches" style="max-width:120px"><span>inches</span>${blank?'':`<span class="muted" style="font-weight:600;margin-left:6px">= ${fmtLen(v)}</span>`}</div>`;
-      return `<label class="f">${f.label}</label><div class="ftin"><input class="in" inputmode="numeric" data-sbf="${k}" data-u="ft" value="${blank?'':F}" placeholder="ft"><span>ft</span><input class="in" inputmode="decimal" data-sbf="${k}" data-u="in" value="${blank?'':I}" placeholder="in"><span>in</span></div>`; };
+      if(sbUnit()==='in') return `${sbLabel(k,f)}<div class="ftin"><input class="in" inputmode="decimal" data-sbi="${k}" value="${blank?'':Math.round(v*2)/2}" placeholder="inches" style="max-width:120px"><span>inches</span>${blank?'':`<span class="muted" style="font-weight:600;margin-left:6px">= ${fmtLen(v)}</span>`}</div>`;
+      return `${sbLabel(k,f)}<div class="ftin"><input class="in" inputmode="numeric" data-sbf="${k}" data-u="ft" value="${blank?'':F}" placeholder="ft"><span>ft</span><input class="in" inputmode="decimal" data-sbf="${k}" data-u="in" value="${blank?'':I}" placeholder="in"><span>in</span></div>`; };
     const field=k=>{ const f=SB_FIELDS[k]; if(k==='size') return def.sizes.length>1?`<label class="f">${f.label}</label><div class="seg">${def.sizes.map(s=>`<button data-sbs="${s}" class="${st.v.size===s?'on':''}">${s.replace('x','×')}</button>`).join('')}</div>`:'';
       if(f.ft) return ftIn(k,f); if(f.check) return `<label class="ckline"><input type="checkbox" data-sbc="${k}" ${st.v[k]?'checked':''}><span>${f.label}</span></label>`;
       if(f.opts) return `<label class="f">${f.label}</label><div class="seg">${f.opts.map(o=>`<button data-sbo="${k}" data-val="${o}" class="${st.v[k]==o?'on':''}">${f.fmt?f.fmt(o):o+(f.unit||'')}</button>`).join('')}</div>`;
@@ -1534,7 +1539,7 @@ function openShoreBuilder(){
     const groups=[...new Set(SHORES.map(s=>s.g))];
     const cutRows = R? (()=>{ const m={}; R.parts.filter(x=>x.q>0||x.tote).forEach(x=>{ const k=x.label+'|'+x.size+'|'+x.len; const o=(m[k]=m[k]||{...x,q:0,tote:0}); o.q+=x.q+(x.tote||0); o.tote+=(x.tote||0); }); return Object.values(m); })() : [];
     openSheet(`<h3>Build a shore</h3><p class="sub">Pick the shore and size. The app works out every cut, which boards to cut them from, and logs it all in one step. Sizes per the USACE Field Operations Guide (FOG, Ed. 9).</p>
-      ${groups.map(g=>`<div class="muted" style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px">${g}</div>${FOG_GROUP[g]?`<a class="foggrp" href="${esc(fogLink(FOG_GROUP[g]))}" target="_blank" rel="noopener" style="display:block;margin:0 0 6px;padding:9px 12px;border:1.5px solid #15202b;border-radius:10px;color:#15202b;font-weight:800;font-size:14px;text-decoration:none">📖 ${esc(FOG_GROUP[g].name)} <span style="font-weight:600;color:var(--muted)">(FOG ${esc(FOG_GROUP[g].ref.replace(/^FOG p\.\s*/,''))})</span> ›</a>`:''}<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">${SHORES.filter(s=>s.g===g).map(s=>`<button class="chip ${st.k===s.k?'on':''}" data-sbk="${s.k}">${esc(s.name)}</button>`).join('')}</div>`).join('')}
+      ${groups.map(g=>`<div class="muted" style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px">${g}</div>${(FOG_GROUP[g]||[]).map(fg=>`<a class="foggrp" href="${esc(fogLink(fg))}" target="_blank" rel="noopener" style="display:block;margin:0 0 6px;padding:9px 12px;border:1.5px solid #15202b;border-radius:10px;color:#15202b;font-weight:800;font-size:14px;text-decoration:none">📖 ${esc(fg.name)} <span style="font-weight:600;color:var(--muted)">(FOG ${esc(fg.ref.replace(/^FOG p\.\s*/,''))})</span> ›</a>`).join('')}<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">${SHORES.filter(s=>s.g===g).map(s=>`<button class="chip ${st.k===s.k?'on':''}" data-sbk="${s.k}">${esc(s.name)}</button>`).join('')}</div>`).join('')}
       <div class="card" style="margin-top:12px;padding:10px 12px"><b style="font-size:17px">${esc(def.name)}</b> <span class="muted" style="font-size:12.5px">· ${esc(def.cls)} · ${esc(def.ref)}</span><div class="muted" style="font-size:12.5px;margin-top:2px">Capacity: ${esc(def.load)}</div>${fogLink(def)?`<a class="fogbtn" href="${esc(fogLink(def))}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;padding:11px 12px;border-radius:10px;background:#15202b;color:#fff;font-weight:800;font-size:15px;text-decoration:none">📖 Open FOG ${esc(def.ref.replace(/^FOG\s*/,''))} – picture ›</a>`:''}<a href="https://firemarshal.ks.gov/DocumentCenter/View/189/US-Army-Corps-of-Engineers-Field-Operations-Guide---05-2022-PDF" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--muted)">Whole FOG (PDF) ›</a></div>
       <div class="row" style="margin-top:12px;gap:8px"><span class="muted" style="font-size:12.5px;font-weight:700">Measure in</span><div class="seg" style="flex:1;margin:0">${[['in','Inches'],['ftin','Ft + in']].map(([k,l])=>`<button data-sbu="${k}" class="${sbUnit()===k?'on':''}">${l}</button>`).join('')}</div></div>
       ${def.f.map(field).join('')}${field('size')!==''&&!def.f.includes('size')?'':''}
