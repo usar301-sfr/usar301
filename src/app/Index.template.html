@@ -761,8 +761,8 @@ home(){
     <button class="tile" data-tile="TBD"><b style="color:var(--tbd)">${cnt.tbd+cnt.unchecked}</b><span>Full load TBD</span><em>View ›</em></button>
   </div>
   <h2 class="hh">Truck</h2>
-  <div class="card navcard" data-go="inventory"><h3>Logistics</h3><p>Everything on USAR 301 by location, with Full Load, On Hand and status.</p><span class="tag">View</span></div>
   <div class="card navcard sbcard" id="ovShore"><h3>🔨 Shore Builder</h3><p>Pick the shore, punch in the height, and get the cut list and board plan. Logs all the lumber, wedges, gussets and nails at once.</p><span class="tag">Open</span></div>
+  <div class="card navcard" data-go="inventory"><h3>Logistics</h3><p>Everything on USAR 301 by location, with Full Load, On Hand and status.</p><span class="tag">View</span></div>
   <div class="card navcard" data-go="quick"><h3>Log Used / Returned</h3><p>After a call or training: log what was used, what came back, and what needs replacing.</p><span class="tag">Open</span></div>
   <div class="card navcard" data-go="checkoff"><h3>Check-Off ${(()=>{ const due=[...new Set(S.items.map(i=>i.loc))].filter(locDue), my=due.filter(l=>isMine(asgFor(l)));
     return due.length?`<span class="tag accent">${due.length} due${my.length?` · ${my.length} yours`:''}</span>`:''; })()}</h3><p>Truck check (mileage, fluids, engine, radios, lights, sirens, lift gate, tires), then walk the truck section by section. ${lastTruck()?'Last check: '+esc(fmtTime(lastTruck().ts))+' by '+esc(lastTruck().name)+(lastMiles()!=null?' · '+lastMiles().toLocaleString('en-US')+' mi':'')+'.':lc?'Last count: '+esc(fmtTime(lc.ts))+' by '+esc(lc.name)+'.':'No check-off logged yet.'}</p><span class="tag">Start</span></div>
