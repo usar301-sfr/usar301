@@ -372,7 +372,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1795992806";
+<script>window.USAR301_BUILD="1795993389";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -1291,6 +1291,8 @@ function fogPages(ref){ const out=[];
     else if((m=part.match(/^(\d+)-(\d+)\/(?:(\d+)-)?(\d+)$/))) out.push(m[1]+'-'+m[2],(m[3]||m[1])+'-'+m[4]);
     else if(/^\d+-\d+$/.test(part)) out.push(part); });
   return out; }
+// Section-wide FOG pages, shown as a link under that section's heading in the shore picker.
+const FOG_GROUP = { Rakers: { name:'Raker basics – angle, length, bracing, anchoring', ref:'FOG p. 3-2 to 3-10, 3-14, 3-15, 3-25' } };
 function fogLink(def){ const p=fogPages(def.ref); return p.length? FOG_VIEW+'?p='+p.join(',')+'&t='+encodeURIComponent(def.name) : ''; }
 
 const SHORES = [
@@ -1532,7 +1534,7 @@ function openShoreBuilder(){
     const groups=[...new Set(SHORES.map(s=>s.g))];
     const cutRows = R? (()=>{ const m={}; R.parts.filter(x=>x.q>0||x.tote).forEach(x=>{ const k=x.label+'|'+x.size+'|'+x.len; const o=(m[k]=m[k]||{...x,q:0,tote:0}); o.q+=x.q+(x.tote||0); o.tote+=(x.tote||0); }); return Object.values(m); })() : [];
     openSheet(`<h3>Build a shore</h3><p class="sub">Pick the shore and size. The app works out every cut, which boards to cut them from, and logs it all in one step. Sizes per the USACE Field Operations Guide (FOG, Ed. 9).</p>
-      ${groups.map(g=>`<div class="muted" style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px">${g}</div><div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">${SHORES.filter(s=>s.g===g).map(s=>`<button class="chip ${st.k===s.k?'on':''}" data-sbk="${s.k}">${esc(s.name)}</button>`).join('')}</div>`).join('')}
+      ${groups.map(g=>`<div class="muted" style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px">${g}</div>${FOG_GROUP[g]?`<a class="foggrp" href="${esc(fogLink(FOG_GROUP[g]))}" target="_blank" rel="noopener" style="display:block;margin:0 0 6px;padding:9px 12px;border:1.5px solid #15202b;border-radius:10px;color:#15202b;font-weight:800;font-size:14px;text-decoration:none">📖 ${esc(FOG_GROUP[g].name)} <span style="font-weight:600;color:var(--muted)">(FOG ${esc(FOG_GROUP[g].ref.replace(/^FOG p\.\s*/,''))})</span> ›</a>`:''}<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">${SHORES.filter(s=>s.g===g).map(s=>`<button class="chip ${st.k===s.k?'on':''}" data-sbk="${s.k}">${esc(s.name)}</button>`).join('')}</div>`).join('')}
       <div class="card" style="margin-top:12px;padding:10px 12px"><b style="font-size:17px">${esc(def.name)}</b> <span class="muted" style="font-size:12.5px">· ${esc(def.cls)} · ${esc(def.ref)}</span><div class="muted" style="font-size:12.5px;margin-top:2px">Capacity: ${esc(def.load)}</div>${fogLink(def)?`<a class="fogbtn" href="${esc(fogLink(def))}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;padding:11px 12px;border-radius:10px;background:#15202b;color:#fff;font-weight:800;font-size:15px;text-decoration:none">📖 Open FOG ${esc(def.ref.replace(/^FOG\s*/,''))} – picture ›</a>`:''}<a href="https://firemarshal.ks.gov/DocumentCenter/View/189/US-Army-Corps-of-Engineers-Field-Operations-Guide---05-2022-PDF" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--muted)">Whole FOG (PDF) ›</a></div>
       <div class="row" style="margin-top:12px;gap:8px"><span class="muted" style="font-size:12.5px;font-weight:700">Measure in</span><div class="seg" style="flex:1;margin:0">${[['in','Inches'],['ftin','Ft + in']].map(([k,l])=>`<button data-sbu="${k}" class="${sbUnit()===k?'on':''}">${l}</button>`).join('')}</div></div>
       ${def.f.map(field).join('')}${field('size')!==''&&!def.f.includes('size')?'':''}

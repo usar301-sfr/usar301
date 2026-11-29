@@ -24,7 +24,7 @@ Owner: Specialized Chief Chris Savage. Admins: **Chris Savage** and **Chad Lobo*
 | `src/app/DEPLOY.md` | Original first-time Google setup walkthrough |
 | `src/decks/` | Crew training deck (`build.js`) and command-staff briefing (`build_brief.js`), pptxgenjs; screenshots in `shots/`, finished files in `out/` |
 | `src/qr/` | QR sign for inside the truck |
-| `fog/` | FOG Ed. 9 page pictures (`2-16.png` …, public-domain USACE guide) + `fog/index.html` viewer (`?p=2-16,2-17&t=Title`). Shore Builder's "Open FOG … – picture" button links here via `fogLink()` in `shore.js`. A new shore `ref` needs its pages rendered: `pdftoppm -f N -l N -r 170 -png -gray -singlefile`, then 16-color quantize (~25–75 KB each). |
+| `fog/` | FOG Ed. 9 page pictures (`2-16.png` …, public-domain USACE guide) + `fog/index.html` viewer (`?p=2-16,2-17&t=Title`). Shore Builder's "Open FOG … – picture" button links here via `fogLink()` in `shore.js`; section-wide links (e.g. Rakers → "Raker basics", 3-2 to 3-10, 3-14, 3-15, 3-25) come from `FOG_GROUP`. 5+ pages get jump buttons. A new shore `ref` needs its pages rendered: `pdftoppm -f N -l N -r 170 -png -gray -singlefile`, then 16-color quantize (~25–75 KB each). |
 
 ## Build, test, publish
 ```bash

@@ -20,6 +20,9 @@
   figcaption{font-size:12.5px;font-weight:700;color:var(--muted);padding:6px 10px;border-top:1px solid #e3e7eb}
   .hint{font-size:12.5px;color:var(--muted);text-align:center;margin:4px 0 10px}
   .err{background:#fff;border-radius:10px;padding:16px;text-align:center}
+  .jump{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:2px 0 6px}
+  .jump a{min-width:44px;text-align:center;padding:8px 6px;border-radius:9px;background:#fff;border:1px solid #cfd6dd;color:var(--ink);font-weight:800;font-size:14px;text-decoration:none}
+  figure{scroll-margin-top:calc(72px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
@@ -40,11 +43,16 @@
   if (!pages.length) {
     main.innerHTML = '<p class="err">No FOG page picked. Close this and tap the FOG button in the Shore Builder again.</p>';
   } else {
-    document.getElementById('sub').textContent = 'FOG Ed. 9 · page' + (pages.length > 1 ? 's ' : ' ') + pages[0] + (pages.length > 1 ? ' to ' + pages[pages.length-1] : '');
+    document.getElementById('sub').textContent = 'FOG Ed. 9 · ' + (pages.length > 1 ? pages.length + ' pages, ' + pages[0] + ' to ' + pages[pages.length-1] : 'page ' + pages[0]);
+    if (pages.length > 4) { // long sets get page buttons that jump straight to a page
+      var nav = document.createElement('nav'); nav.className = 'jump';
+      pages.forEach(function(p){ var a = document.createElement('a'); a.href = '#pg' + p; a.textContent = p; nav.appendChild(a); });
+      main.appendChild(nav);
+    }
     var hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = 'Pinch to zoom' + (pages.length > 1 ? ' · scroll for the next page' : '');
     main.appendChild(hint);
     pages.forEach(function(p){
-      var fig = document.createElement('figure');
+      var fig = document.createElement('figure'); fig.id = 'pg' + p;
       var img = document.createElement('img');
       img.src = p + '.png'; img.alt = 'FOG page ' + p; img.loading = 'lazy'; img.decoding = 'async';
       img.onerror = function(){ fig.innerHTML = '<p class="err">Page ' + p + ' could not load. Check your signal and pull down to refresh.</p>'; };
