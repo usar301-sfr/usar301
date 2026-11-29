@@ -372,7 +372,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1795920619";
+<script>window.USAR301_BUILD="1795992806";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -1282,6 +1282,17 @@ const wedgeSize = s => s==='6x6'?'2x6':'2x4';
 // A wedge "set" = 2 wedges, married. Deduct the thickness of one wedge (1½") from post length (FEMA SM 2b).
 const WDED = 1.5;
 
+// FOG page pictures live at <site>/fog/<page>.png; fog/index.html shows just the pages asked for.
+const FOG_VIEW = 'https://usar301-sfr.github.io/usar301/fog/';
+// 'FOG p. 2-16/17' -> ['2-16','2-17'] · '2-26 to 2-28' -> 2-26,2-27,2-28 · '2-47 to 2-49, 4-23' -> ... + 4-23
+function fogPages(ref){ const out=[];
+  String(ref||'').replace(/^FOG p\.\s*/,'').split(/,\s*/).forEach(part=>{ let m;
+    if((m=part.match(/^(\d+)-(\d+)\s+to\s+(?:\d+-)?(\d+)$/))) for(let i=+m[2];i<=+m[3];i++) out.push(m[1]+'-'+i);
+    else if((m=part.match(/^(\d+)-(\d+)\/(?:(\d+)-)?(\d+)$/))) out.push(m[1]+'-'+m[2],(m[3]||m[1])+'-'+m[4]);
+    else if(/^\d+-\d+$/.test(part)) out.push(part); });
+  return out; }
+function fogLink(def){ const p=fogPages(def.ref); return p.length? FOG_VIEW+'?p='+p.join(',')+'&t='+encodeURIComponent(def.name) : ''; }
+
 const SHORES = [
  {g:'Vertical', k:'T', name:'T-Shore (T Spot)', cls:'Class 1 spot shore', ref:'FOG p. 2-16/17', f:['h','n'], sizes:['4x4'],
   load:'4,000 lb only if load is centered', build(p){ const w=3.5, post=halfIn(p.h-2*w-WDED), P=[], warn=[];
@@ -1522,7 +1533,7 @@ function openShoreBuilder(){
     const cutRows = R? (()=>{ const m={}; R.parts.filter(x=>x.q>0||x.tote).forEach(x=>{ const k=x.label+'|'+x.size+'|'+x.len; const o=(m[k]=m[k]||{...x,q:0,tote:0}); o.q+=x.q+(x.tote||0); o.tote+=(x.tote||0); }); return Object.values(m); })() : [];
     openSheet(`<h3>Build a shore</h3><p class="sub">Pick the shore and size. The app works out every cut, which boards to cut them from, and logs it all in one step. Sizes per the USACE Field Operations Guide (FOG, Ed. 9).</p>
       ${groups.map(g=>`<div class="muted" style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px">${g}</div><div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">${SHORES.filter(s=>s.g===g).map(s=>`<button class="chip ${st.k===s.k?'on':''}" data-sbk="${s.k}">${esc(s.name)}</button>`).join('')}</div>`).join('')}
-      <div class="card" style="margin-top:12px;padding:10px 12px"><b style="font-size:17px">${esc(def.name)}</b> <span class="muted" style="font-size:12.5px">· ${esc(def.cls)} · ${esc(def.ref)}</span><div class="muted" style="font-size:12.5px;margin-top:2px">Capacity: ${esc(def.load)}</div><a href="https://firemarshal.ks.gov/DocumentCenter/View/189/US-Army-Corps-of-Engineers-Field-Operations-Guide---05-2022-PDF" target="_blank" rel="noopener" style="font-size:12.5px;font-weight:700">Open the FOG (PDF) – see ${esc(def.ref)} ›</a></div>
+      <div class="card" style="margin-top:12px;padding:10px 12px"><b style="font-size:17px">${esc(def.name)}</b> <span class="muted" style="font-size:12.5px">· ${esc(def.cls)} · ${esc(def.ref)}</span><div class="muted" style="font-size:12.5px;margin-top:2px">Capacity: ${esc(def.load)}</div>${fogLink(def)?`<a class="fogbtn" href="${esc(fogLink(def))}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;padding:11px 12px;border-radius:10px;background:#15202b;color:#fff;font-weight:800;font-size:15px;text-decoration:none">📖 Open FOG ${esc(def.ref.replace(/^FOG\s*/,''))} – picture ›</a>`:''}<a href="https://firemarshal.ks.gov/DocumentCenter/View/189/US-Army-Corps-of-Engineers-Field-Operations-Guide---05-2022-PDF" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--muted)">Whole FOG (PDF) ›</a></div>
       <div class="row" style="margin-top:12px;gap:8px"><span class="muted" style="font-size:12.5px;font-weight:700">Measure in</span><div class="seg" style="flex:1;margin:0">${[['in','Inches'],['ftin','Ft + in']].map(([k,l])=>`<button data-sbu="${k}" class="${sbUnit()===k?'on':''}">${l}</button>`).join('')}</div></div>
       ${def.f.map(field).join('')}${field('size')!==''&&!def.f.includes('size')?'':''}
       <label class="f">Cut from</label><div class="seg">${[['best','Best fit'],['12',"12' boards"],['16',"16' boards"]].map(([k,l])=>`<button data-sbst="${k}" class="${st.stock===k?'on':''}">${l}</button>`).join('')}</div>
