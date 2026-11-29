@@ -1,0 +1,6 @@
+# build output (published copy is ../../index.html)
+Index.html
+github/
+# screenshots the tests write
+*.png
+!USAR301_icon.png

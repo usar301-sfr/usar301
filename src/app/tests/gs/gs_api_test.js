@@ -1,0 +1,13 @@
+const fs=require('fs');
+let src=fs.readFileSync(require('path').join(__dirname,'..','..','Code.gs'),'utf8');
+const out=[];
+global.ContentService={MimeType:{JSON:'json'},createTextOutput:(s)=>({s,setMimeType(){return this}})};
+global.HtmlService={createTemplateFromFile:()=>({evaluate:()=>({setFaviconUrl(){},setTitle(){return this},addMetaTag(){return this}})})};
+const vm=require('vm'); const ctx=vm.createContext(global); vm.runInContext(src+'\n;globalThis.__t={doGet,doPost,API_FNS};',ctx);
+const t=ctx.__t;
+t.API_FNS.getData=()=>({items:[1],log:[]});
+console.log(t.doPost({postData:{contents:JSON.stringify({fn:'getData',args:[]})}}).s);
+console.log(t.doPost({postData:{contents:JSON.stringify({fn:'setup',args:[]})}}).s);
+console.log(t.doPost({postData:{contents:'garbage'}}).s);
+console.log(t.doGet({parameter:{api:'getData'}}).s);
+console.log(typeof t.doGet({parameter:{}}));

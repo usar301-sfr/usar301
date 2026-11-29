@@ -1,0 +1,26 @@
+import asyncio
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
+        pg = await b.new_page(viewport={"width": 390, "height": 844})
+        errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto("file://"+__import__('os').getcwd()+"/Index.html"); await pg.wait_for_timeout(800)
+        await pg.screenshot(path="s_signin_a.png")
+        await pg.click('[data-sh="B"]'); await pg.wait_for_timeout(150)
+        await pg.screenshot(path="s_signin_b.png")
+        await pg.fill("#siQ","mclendon"); await pg.wait_for_timeout(150)
+        await pg.screenshot(path="s_signin_q.png")
+        print([await x.inner_text() for x in await pg.query_selector_all(".crewunit")])
+        await pg.click('.crewbtn >> nth=1'); await pg.wait_for_timeout(300)
+        print("me:", await pg.evaluate("JSON.stringify(S.me)"))
+        await pg.evaluate("""submit({action:'USED',lines:[{id:'I001',qty:1}],kind:'Training',details:'x',incident:'',notes:''})"""); await pg.wait_for_timeout(300)
+        print("log:", await pg.evaluate("S.log[0].name+' | '+S.log[0].unit"))
+        await pg.evaluate("signIn(()=>render())"); await pg.wait_for_timeout(200)
+        print("reopen shift chip on:", await pg.inner_text("#siChips .chip.on"))
+        await pg.click('[data-sh="Staff"]'); await pg.wait_for_timeout(150)
+        await pg.screenshot(path="s_signin_staff.png")
+        await pg.click("#siManual"); await pg.fill("#siName","Mutual Aid Guy"); await pg.fill("#siUnit","Goose Creek E-1"); await pg.click("#siGo"); await pg.wait_for_timeout(200)
+        print("manual:", await pg.evaluate("JSON.stringify(S.me)"))
+        print("errs", errs); await b.close()
+asyncio.run(main())

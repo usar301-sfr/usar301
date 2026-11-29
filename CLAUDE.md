@@ -1,0 +1,67 @@
+# USAR 301 Logistics App – notes for Claude
+
+Inventory, check-off and logistics app for **USAR 301**, the 26' box truck of Summerville Fire-Rescue Special Operations.
+Owner: Specialized Chief Chris Savage. Admins: **Chris Savage** and **Chad Lobo** (PINs live only in the Google Sheet's Admins tab – never read, print or commit them).
+
+- Live app (crews): https://usar301-sfr.github.io/usar301/
+- Sandbox (practice, never touches live data): https://usar301-sfr.github.io/usar301/?sandbox=1
+- **This repo is public** (free GitHub Pages). Nothing secret goes here: no PINs, vendor account numbers, or personal info beyond the crew roster that is already in the page.
+
+## Layout
+| Path | What |
+|---|---|
+| `index.html` | **Published app** (built – do not edit by hand) |
+| `config.js` | `window.USAR301_API = '<Apps Script /exec URL>'` – empty = preview mode |
+| `manifest.webmanifest`, icons | Home-screen install |
+| `src/app/Index.template.html` | **App source** – all HTML/CSS/JS in one file |
+| `src/app/shore.js` | Shore Builder (FOG shore types, cut lists, nails) – injected at `/*__SHORE__*/` |
+| `src/app/build.py` | Builds `src/app/Index.html` (Apps Script/preview copy) and `src/app/github/index.html` (Pages copy) |
+| `src/app/Code.gs` | Google Apps Script backend (bound to the "USAR 301 Inventory" Sheet) |
+| `src/app/seed.json`, `crew.json`, `roster.json` | Starting inventory (sandbox/preview) and crew roster baked into the page |
+| `src/app/patch_b64.txt`, `patch_wm_b64.txt`, `USAR301_icon.png` | Special Operations patch artwork |
+| `src/app/tests/*.py` | Playwright phone-screen tests (run from `src/app`) |
+| `src/app/tests/gs/*.js` | Node `vm` mocks that exercise `Code.gs` |
+| `src/app/DEPLOY.md` | Original first-time Google setup walkthrough |
+| `src/decks/` | Crew training deck (`build.js`) and command-staff briefing (`build_brief.js`), pptxgenjs; screenshots in `shots/`, finished files in `out/` |
+| `src/qr/` | QR sign for inside the truck |
+
+## Build, test, publish
+```bash
+cd src/app
+python3 build.py                                   # placeholders: __PATCH__ __SEED__ __CREW__ __WM__ __GH_HEAD__ /*__SHORE__*/
+python3 tests/test_app.py                          # each test prints "errors: []" when clean (uses /usr/bin/google-chrome)
+for t in tests/test_*.py; do echo -n "$t "; timeout 110 python3 $t 2>&1 | tail -1; done
+node tests/gs/gs_close.js                          # backend mocks
+cp github/index.html ../../index.html              # then commit + push main; Pages deploys in ~1 min
+gh api repos/usar301-sfr/usar301/actions/runs --jq '.workflow_runs[0] | .status+" "+(.conclusion//"")+" "+.head_sha[0:7]'
+```
+- `build.py` stamps `window.USAR301_BUILD`; open phones auto-reload to the new build (keeps `?sandbox=1`).
+- A Pages deploy occasionally fails with a GitHub 500 – an empty commit retry fixes it.
+- Commit both the source change in `src/` and the rebuilt `index.html` together.
+
+## Backend changes (Code.gs)
+Claude cannot deploy Apps Script. After editing `src/app/Code.gs`, send the file to Chief Savage with:
+**paste into Apps Script ▸ Deploy ▸ Manage deployments ▸ ✏️ ▸ New version** (never "New deployment" – that changes the URL).
+- Bump `apiVersion` in `getData()` whenever the page needs a new server function, and gate the feature on `S.apiv >= N` in the page (demo/sandbox uses the latest).
+- Current: **apiVersion 6** (5 = Close Out, 4 = Ideas & Issues tickets, 6 = Who's Logged In / Sign-ins tab).
+- Server functions callable from the page are only those listed in `API_FNS`.
+
+## Data conventions (Sheet tabs: Inventory, Log, Crew, Admins, Assignments, Tickets, Sign-ins)
+- Log actions: USED, RETURNED, REPLACE, RESTOCKED, COUNT, CHECK, TRANSFER (0 change), ADMIN, CLOSED / REOPENED (close-out of an incident/training).
+- Every entry has `kind` (Incident / Training) + `details` (+ optional incident #). Events are grouped by `repKey`.
+- Kit piece lines `{id, qty, piece, note}` log as "Kit piece: X · note" with **no** onHand change.
+- Holders: notes `Issued to: …` / `Returned by: …`; squads written `Squad: Name`; TRANSFER notes `From: A · To: B`.
+- Shore Builder: `use=0.893` = fraction of a board used (length-used charge); `nocharge` = inventory-only; nail boxes `box=left/per`.
+- Prices are admin-only in the UI (`canCost()`); Reports is admin-only.
+- The page keeps the user's current incident/training in localStorage (`usar301_ctx`), kept until "Done" or 5 quiet days.
+
+## Testing in the page
+- Demo/sandbox data is in localStorage; demo admin PIN is **0000** (Chris Savage / Chad Lobo) – demo only.
+- Sign in during tests with `#siManual` → `#siName` → `#siGo`.
+
+## Open items (unconfirmed with the Chief)
+- Sole plates assumed 4x4; sloped-floor Type 1 and crib piece specs not in the FOG; 16d collated nail box and 6x6 lumber have no price; 16d duplex default of 2 per wedge set is an estimate.
+- Considering the same app for the HazMat truck and Dive logistics (tabled 11/28/2026): plan is one shared code base with a Sheet + link per unit and per-unit features (HazMat expiration dates / meter bump-cal log; Dive cylinder hydro/VIS and service dates).
+
+## Decks
+`cd src/decks && PPTX_SKILL=<pptx skill folder> node build.js` (applyTheme comes from the pptx skill). Screenshots: `python3 shots.py` / `shots2.py` after building the app. The Chief edited the training deck (slide order, removed "Rules of the road") – `build.js` matches his version; keep it that way.

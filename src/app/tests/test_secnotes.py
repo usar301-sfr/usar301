@@ -1,0 +1,26 @@
+import asyncio
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
+        pg = await b.new_page(viewport={"width": 390, "height": 1200}); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto("file://"+__import__('os').getcwd()+"/Index.html"); await pg.wait_for_timeout(800)
+        await pg.click("#siManual"); await pg.fill("#siName","Christian Woods"); await pg.click("#siGo"); await pg.wait_for_timeout(200)
+        await pg.evaluate("go('checkoff')"); await pg.wait_for_timeout(300)
+        await pg.fill("#cMiles","12345")
+        for k in ["ext","fluids","engine","mobile","port","runlights","emlights","horns","liftgate","tires"]: await pg.click(f'[data-tck="{k}"][data-v="ok"]')
+        await pg.click('[data-cosec="Lumber racks"]'); await pg.wait_for_timeout(200)
+        await pg.click('[data-match="Lumber racks"]')
+        await pg.fill('[data-snote="Lumber racks"]','Two 2x6x16 cracked, need replacing')
+        await pg.click('[data-cosec="Lumber racks"]'); await pg.wait_for_timeout(200)
+        el=await pg.query_selector('[data-cosec="Lumber racks"]'); await el.scroll_into_view_if_needed()
+        await pg.screenshot(path="s_secnote_closed.png")
+        await pg.click('[data-cosec="Lumber racks"]'); await pg.wait_for_timeout(200)
+        print("note kept:", await pg.input_value('[data-snote="Lumber racks"]'))
+        el=await pg.query_selector('[data-snote="Lumber racks"]'); await el.scroll_into_view_if_needed(); await pg.evaluate("window.scrollBy(0,-300)")
+        await pg.screenshot(path="s_secnote_open.png")
+        await pg.click('#cSave'); await pg.wait_for_timeout(400)
+        print("log:", await pg.evaluate("S.log.slice(0,3).map(l=>l.action+' | '+l.item+' | '+(l.notes||'').slice(0,40))"))
+        await pg.evaluate("go('reports')"); await pg.wait_for_timeout(300); print("report clean:", 'Section note' not in await pg.inner_text('#view'))
+        print("errs",errs); await b.close()
+asyncio.run(main())
