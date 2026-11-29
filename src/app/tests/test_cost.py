@@ -15,7 +15,11 @@ async def main():
         await pg.evaluate("go('history')"); await pg.wait_for_timeout(500); await pg.click('[data-hev]'); await pg.wait_for_timeout(200); print("crew history detail $:", '$' in await pg.inner_text('#view'))
         await pg.evaluate("S.me={name:'Chris Savage',unit:'Special Operations',shift:'Staff'}; render()")
         print("admin:", {r: await dollars(r) for r in ['restock','cuts','reports']})
-        await pg.evaluate("go('quick')"); await pg.click('#qShore'); await pg.wait_for_timeout(300); print("admin builder $:", '$' in await pg.inner_text('#sheet'))
+        await pg.evaluate("go('quick')"); await pg.click('#qShore'); await pg.wait_for_timeout(300)
+        # measurements start blank, so there is nothing to price until a height is entered
+        print("admin builder $ before height:", '$' in await pg.inner_text('#sheet'))
+        await pg.fill('[data-sbi="h"]', '108'); await pg.dispatch_event('[data-sbi="h"]', 'change'); await pg.wait_for_timeout(300)
+        print("admin builder $:", '$' in await pg.inner_text('#sheet'))
         await pg.evaluate("document.querySelector('.admcost').scrollIntoView({block:'center'})"); await pg.screenshot(path="s_admcost.png")
         print("errors:", errs); await b.close()
 asyncio.run(main())

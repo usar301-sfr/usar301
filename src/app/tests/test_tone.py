@@ -10,7 +10,7 @@ async def main():
         ids = await pg.evaluate("S.items.filter(x=>x.loc===S.items[1].loc).slice(0,6).map(x=>[x.id,x.item,x.full,x.onHand])"); print(ids)
         await pg.evaluate(f"submit({{action:'USED',lines:[{{id:'{ids[0][0]}',qty:2}},{{id:'{ids[1][0]}',qty:{ids[1][2]}}}],kind:'Training',details:'tone test'}})"); await pg.wait_for_timeout(500)
         await pg.evaluate("go('inventory')"); await pg.wait_for_timeout(200)
-        await pg.evaluate("secState={}; secState[S.items[1].loc]=true; render(); setTimeout(()=>document.querySelectorAll(".lochd")[1].scrollIntoView(),0)"); await pg.wait_for_timeout(200)
+        await pg.evaluate("secState={}; secState[S.items[1].loc]=true; render(); setTimeout(()=>document.querySelectorAll('.lochd')[1].scrollIntoView(),0)"); await pg.wait_for_timeout(200)
         await pg.screenshot(path="s_tone.png")
         print("errors:", errs); await b.close()
 asyncio.run(main())
