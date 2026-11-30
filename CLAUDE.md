@@ -12,7 +12,8 @@ Owner: Specialized Chief Chris Savage. Admins: **Chris Savage** and **Chad Lobo*
 |---|---|
 | `index.html` | **Published app** (built – do not edit by hand) |
 | `config.js` | `window.USAR301_API = '<Apps Script /exec URL>'` – empty = preview mode |
-| `manifest.webmanifest`, icons | Home-screen install |
+| `manifest.webmanifest`, icons | Home-screen install (live: `id`/`start_url` `./`) |
+| `manifest-sandbox.webmanifest` | Home-screen install from the sandbox link: `start_url ./?sandbox=1`, name "301 Sandbox". `build.py` adds a head script that swaps the manifest + title when the URL has `?sandbox` – without it, Add to Home Screen from the sandbox opened the **live** app |
 | `src/app/Index.template.html` | **App source** – all HTML/CSS/JS in one file |
 | `src/app/shore.js` | Shore Builder (FOG shore types, cut lists, nails) – injected at `/*__SHORE__*/` |
 | `src/app/build.py` | Builds `src/app/Index.html` (Apps Script/preview copy) and `src/app/github/index.html` (Pages copy) |

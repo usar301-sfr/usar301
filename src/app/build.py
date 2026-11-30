@@ -16,4 +16,13 @@ UPD = """<script>window.USAR301_BUILD="%s";
 """ % BUILD
 gh = t.replace('__GH_HEAD__', '<script src="config.js"></script>\n'+UPD)
 gh = gh.replace('<link rel="apple-touch-icon" href="data:image/png;base64,', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="x-old-touch-icon" href="data:image/png;base64,',1)
+# Sandbox link (?sandbox=1): its own Home Screen manifest + name, so "Add to Home Screen" from the
+# sandbox opens the sandbox (not the live app) and is clearly labelled.
+SBX = """<script>(function(){ if(!/[?&]sandbox/i.test(location.search)) return;
+  var m=document.querySelector('link[rel="manifest"]'); if(m) m.href='manifest-sandbox.webmanifest';
+  var t=document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(t) t.content='301 Sandbox';
+  document.title='USAR 301 Sandbox'; })();</script>"""
+_t = '<meta name="apple-mobile-web-app-title" content="USAR 301">'
+assert gh.count(_t)==1, 'apple title meta not found'
+gh = gh.replace(_t, _t+'\n'+SBX)
 open('github/index.html','w').write(gh)
