@@ -511,6 +511,8 @@ const SQUAD_PRESETS = ['Exterior Shoring','Interior Shoring','Breaching & Breaki
 const isSquad = h => /^Squad: /.test(h||'');
 const hName = h => isSquad(h) ? h.slice(7) : h;
 const hLabel = h => isSquad(h) ? hName(h)+' (squad)' : h;
+// Admin record fix: a TRANSFER "To: Back on truck" takes gear off a holder's list (no On Hand change) – nobody holds it
+const BACK_ON_TRUCK = 'Back on truck';
 function allHolders(){ const m={}; S.items.forEach(i=>kitHolders(i.id).forEach(([h,q])=>{ (m[h]=m[h]||[]).push([i,q]); })); return m; }
 const activeSquads = () => Object.keys(allHolders()).filter(isSquad).map(hName);
 // Holder input: type a person, or tap a squad chip (adds "Squad: ")
@@ -1267,7 +1269,7 @@ function evHolders(rows){ const iss={}, back={}, out={}, mv={}; const add=(o,h,i
     const i=/Issued to: ([^·|]+)/.exec(n), r=/Returned by: ([^·|]+)/.exec(n), tr=/^From: (.+?) · To: (.+?)(?: · |$)/.exec(n);
     if(l.action==='USED'&&i){ const h=i[1].trim(); add(iss,h,l.id,q); add(out,h,l.id,q); }
     if(l.action==='RETURNED'&&r){ const h=r[1].trim(); add(back,h,l.id,q); add(out,h,l.id,-q); }
-    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(); add(out,a,l.id,-q); add(out,b,l.id,q); add(iss,b,l.id,q); add(mv,a,l.id,q); } });
+    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(); add(out,a,l.id,-q); if(b===BACK_ON_TRUCK) add(back,a,l.id,q); else { add(out,b,l.id,q); add(iss,b,l.id,q); add(mv,a,l.id,q); } } });
   Object.values(out).forEach(o=>Object.keys(o).forEach(k=>{ if(o[k]<=0) delete o[k]; }));
   Object.keys(out).forEach(h=>{ if(!Object.keys(out[h]).length) delete out[h]; });
   return {iss, back, out, mv}; }
@@ -1287,6 +1289,7 @@ function tlText(l){ const n=l.notes||'', q=l.qty, it=itemName(l);
   if(l.action==='REOPENED') return `<b>reopened it</b>`+(n?`<div class="muted" style="font-size:12.5px">${esc(n)}</div>`:'');
   if(l.action==='USED') s= i? `issued ${q} × ${esc(it)} → <b>${esc(hLabel(i[1].trim()))}</b>` : pc? `pulled ${q} × ${esc(it)}` : `used ${q} × ${esc(it)}`;
   else if(l.action==='RETURNED') s= r? `checked in ${q} × ${esc(it)} from <b>${esc(hLabel(r[1].trim()))}</b>` : pc? `put back ${q} × ${esc(it)}` : `returned ${q} × ${esc(it)}`;
+  else if(l.action==='TRANSFER'&&tr&&tr[2].trim()===BACK_ON_TRUCK) s=`record fixed: ${q} × ${esc(it)} off <b>${esc(hLabel(tr[1].trim()))}</b>’s list – already back on the truck`;
   else if(l.action==='TRANSFER') s= tr? `moved ${q} × ${esc(it)} from ${esc(hLabel(tr[1].trim()))} → <b>${esc(hLabel(tr[2].trim()))}</b>` : `moved ${q} × ${esc(it)}`;
   else if(l.action==='REPLACE') s=`marked ${q} × ${esc(it)} as needs replacing`;
   else if(l.action==='RESTOCKED') s=`restocked ${q} × ${esc(it)}`;
@@ -1409,7 +1412,7 @@ function kitHolders(id){
     if(l.action==='USED'&&iss){ const n=iss[1].trim(); m[n]=(m[n]||0)+Number(l.qty||0); }
     if(l.action==='RETURNED'&&ret){ const n=ret[1].trim(); m[n]=Math.max(0,(m[n]||0)-Number(l.qty||0)); }
     const tr=/^From: (.+?) · To: (.+?)(?: · |$)/.exec(l.notes||'');
-    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(), q=Number(l.qty||0), mv=Math.min(q,m[a]||0); m[a]=(m[a]||0)-mv; m[b]=(m[b]||0)+mv; }
+    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(), q=Number(l.qty||0), mv=Math.min(q,m[a]||0); m[a]=(m[a]||0)-mv; if(b!==BACK_ON_TRUCK) m[b]=(m[b]||0)+mv; }
   });
   return Object.entries(m).filter(([,q])=>q>0);
 }
