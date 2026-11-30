@@ -55,5 +55,52 @@ async def main():
         check("squad summary had 2 · returned 2:", 'had 2 · returned 2' in txt, True)
         check("Jake summary had 4 · returned 4:", 'had 4 · returned 4' in txt, True)
         await pg.screenshot(path="s_fixrec_hist.png", full_page=True)
+
+        # ---------- Task 2: the admin button ----------
+        async def signin(name):
+            await pg.evaluate("signOut()"); await pg.wait_for_timeout(400)
+            if not await pg.is_visible('#siManual'): await pg.click('#soIn'); await pg.wait_for_timeout(300)
+            await pg.click("#siManual"); await pg.fill("#siName", name); await pg.click("#siGo"); await pg.wait_for_timeout(1500)
+        async def fx_buttons():
+            await pg.evaluate("go('squads')"); await pg.wait_for_timeout(300); a = await pg.locator('[data-fx]').count()
+            await pg.evaluate(f"itemSheet('{iid}',{{action:'RETURNED'}})"); await pg.wait_for_timeout(300); c = await pg.locator('[data-hfx]').count()
+            await pg.evaluate("closeSheet()"); await pg.wait_for_timeout(200); return [a, c]
+        await sub('USED', 1, 'Issued to: Jake Perry'); await sub('RETURNED', 1, '')
+        await signin("Brett Medlock")
+        check("crew sees no fix buttons [squads, item]:", await fx_buttons(), [0, 0])
+        await signin("Chris Savage")
+        check("admin name without PIN sees no fix buttons:", await fx_buttons(), [0, 0])
+        await pg.evaluate("go('admin')"); await pg.fill('#admPin','0000'); await pg.click('#admGo'); await pg.wait_for_timeout(300)
+        check("admin with PIN sees fix buttons:", await fx_buttons(), [1, 1])
+
+        # from Squads & Issued Gear
+        await pg.evaluate("go('squads')"); await pg.wait_for_timeout(300); await pg.click('[data-fx]'); await pg.wait_for_timeout(300)
+        sheet = await pg.inner_text('#sheet')
+        check("sheet names the holder:", 'Jake Perry' in sheet, True)
+        check("Save disabled with no reason:", await pg.is_disabled('#fxSave'), True)
+        await pg.fill('#fxWhy', '   '); await pg.dispatch_event('#fxWhy', 'input')
+        check("Save disabled with only spaces:", await pg.is_disabled('#fxSave'), True)
+        reason = 'Came back 11/29, logged without his name'
+        await pg.fill('#fxWhy', reason); await pg.dispatch_event('#fxWhy', 'input')
+        await pg.screenshot(path="s_fixrec.png")
+        check("Save enabled with a reason:", await pg.is_disabled('#fxSave'), False)
+        await pg.click('#fxSave'); await pg.wait_for_timeout(500)
+        check("Jake cleared via Squads:", await holders(), [])
+        check("On Hand unchanged:", await onhand(), start)
+        check("logged exactly:", await pg.evaluate("[S.log[0].action, S.log[0].notes]"), ['TRANSFER', f'From: Jake Perry · To: Back on truck · Record fix: {reason}'])
+
+        # from the item's Returned screen, fixing only 1 of 3
+        await sub('USED', 3, 'Issued to: Jake Perry'); await sub('RETURNED', 3, '')
+        await pg.evaluate(f"itemSheet('{iid}',{{action:'RETURNED'}})"); await pg.wait_for_timeout(300)
+        await pg.click('[data-hfx="Jake Perry"]'); await pg.wait_for_timeout(300)
+        check("qty starts at what he holds:", await pg.input_value('#fxQ'), '3')
+        await pg.fill('#fxQ', '1'); await pg.dispatch_event('#fxQ', 'change'); await pg.fill('#fxWhy', 'one came back early'); await pg.dispatch_event('#fxWhy', 'input')
+        await pg.click('#fxSave'); await pg.wait_for_timeout(500)
+        check("fixed 1 of 3 via item screen:", await holders(), [['Jake Perry', 2]])
+        check("On Hand still unchanged:", await onhand(), start)
+        # smallest phones: Move / Check in / Fix record must fit on the Squads row
+        await pg.set_viewport_size({"width":320,"height":640}); await pg.evaluate("go('squads')"); await pg.wait_for_timeout(300)
+        check("Squads fits at 320px:", await pg.evaluate("document.documentElement.scrollWidth<=320 && [...document.querySelectorAll('[data-fx]')].every(b=>b.getBoundingClientRect().right<=320)"), True)
+        await pg.screenshot(path="s_fixrec_320.png")
         print("errors:", errs); await b.close()
 asyncio.run(main())

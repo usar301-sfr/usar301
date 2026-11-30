@@ -53,6 +53,7 @@ Claude cannot deploy Apps Script. After editing `src/app/Code.gs`, send the file
 - Every entry has `kind` (Incident / Training) + `details` (+ optional incident #). Events are grouped by `repKey`.
 - Kit piece lines `{id, qty, piece, note}` log as "Kit piece: X · note" with **no** onHand change.
 - Holders: notes `Issued to: …` / `Returned by: …`; squads written `Squad: Name`; TRANSFER notes `From: A · To: B`.
+- **Record fix** (admin + PIN, `fixRecord()`): TRANSFER `From: <holder> · To: Back on truck · Record fix: <reason>` (`BACK_ON_TRUCK`) – clears the holder when gear was checked in without their name; no On Hand change, counts as returned in History. Test: `tests/test_fixrec.py`.
 - Shore Builder: `use=0.893` = fraction of a board used (length-used charge); `nocharge` = inventory-only; nail boxes `box=left/per`.
 - Prices are admin-only in the UI (`canCost()`) and need the admin **PIN unlock** (`S.adm.ok` for that same name), not just an admin's name typed at sign-in; Reports is admin-only. Not-yet-unlocked admins see a 🔒 `costLock()` prompt. Tests that check prices/Reports sign in as Chris Savage, then unlock with demo PIN 0000 (`go('admin')` → `#admPin` → `#admGo`).
 - Prices still reach every phone in the data (`getData`) and the seed baked into the public page – the UI hides them; it is not a hard security boundary.

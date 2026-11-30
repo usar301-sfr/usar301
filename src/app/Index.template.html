@@ -1016,7 +1016,7 @@ squads(){
   hs.map(h=>{ const its=H[h], n=its.reduce((a,[,q])=>a+q,0);
     return `<div class="sqcard"><div class="sqhead">${isSquad(h)?'<span class="sqtag">Squad</span>':'<span class="sqtag" style="background:#5b6470">Person</span>'}<b>${esc(hName(h))}</b><span class="muted" style="margin-left:auto;font-weight:700">${n} out</span></div>
       ${its.map(([i,q])=>`<div class="sqitem">${ctabSlim(i)}<div style="flex:1"><div class="nm">${isKit(i)?'<span class="kittag">KIT</span>':''}${esc(i.item)} <span class="muted">×${q}</span></div><div class="meta">${esc(i.loc)}</div></div>
-        ${S.apiv>=3?`<button class="btn" data-mv="${esc(h)}" data-mvi="${i.id}" style="padding:8px 11px">Move</button>`:''}<button class="btn primary" data-ci="${esc(h)}" data-cii="${i.id}" style="padding:8px 11px">Check in</button></div>`).join('')}
+        ${S.apiv>=3?`<button class="btn" data-mv="${esc(h)}" data-mvi="${i.id}" style="padding:8px 11px">Move</button>`:''}<button class="btn primary" data-ci="${esc(h)}" data-cii="${i.id}" style="padding:8px 11px">Check in</button>${canCost()?`<button class="btn" data-fx="${esc(h)}" data-fxi="${i.id}" style="padding:8px 11px" title="Already back on the truck – fix record">Fix record</button>`:''}</div>`).join('')}
     </div>`; }).join('')}`;
 },
 cuts(){
@@ -1592,6 +1592,26 @@ function closeWizard(e){ if(!e) return; let step=1, a1=false, a2=false, note='';
         if(ok){ closeSheet(); toast('🏁 '+e.details+' closed out'); } else { go_.disabled=false; go_.textContent='Close out'; } };
     }); };
   draw(); }
+/* Admin record fix: gear already back on the truck but checked in without the holder's name.
+   Saved as TRANSFER to BACK_ON_TRUCK – clears the holder, On Hand and costs unchanged. */
+function fixRecord(id, from){
+  if(!canCost()) return;
+  const i=S.items.find(x=>x.id===id); if(!i) return; const have=Object.fromEntries(kitHolders(id))[from]||0; if(!have) return;
+  let q=have, why='';
+  const draw=()=>openSheet(`<h3>Fix record</h3><p class="sub">Take <b>${q} × ${esc(i.item)}</b> off <b>${esc(hLabel(from))}</b>’s list. Use this when it’s already back on the truck but was checked in without their name. On Hand doesn’t change.</p>
+    <div class="row" style="margin-top:10px"><span class="muted">How many (has ${have})</span><div class="stepper" style="margin-left:auto"><button id="fxDec" ${q>1?'':'disabled'}>−</button><input id="fxQ" inputmode="numeric" value="${q}"><button id="fxInc" ${q<have?'':'disabled'}>+</button></div></div>
+    <label class="f" for="fxWhy">Reason</label><input class="in" id="fxWhy" maxlength="200" placeholder="e.g. Came back 11/29, logged without his name" value="${esc(why)}">
+    <div style="height:12px"></div><button class="btn primary block" id="fxSave" ${why.trim()?'':'disabled'}>Fix record</button>`, ()=>{
+    const keep=()=>{ why=$('#fxWhy').value; q=Math.max(1,Math.min(have,Number($('#fxQ').value)||1)); };
+    $('#fxWhy').oninput=()=>{ why=$('#fxWhy').value; $('#fxSave').disabled=!why.trim(); };
+    $('#fxDec').onclick=()=>{ keep(); q=Math.max(1,q-1); draw(); }; $('#fxInc').onclick=()=>{ keep(); q=Math.min(have,q+1); draw(); }; $('#fxQ').onchange=()=>{ keep(); draw(); };
+    $('#fxSave').onclick=async()=>{ keep(); const r=why.trim(); if(!r||!canCost()) return;
+      const src=S.log.find(l=>l.id===id && l.kind && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(from));
+      const ok=await submit({action:'TRANSFER', lines:[{id, qty:q, note:`From: ${from} · To: ${BACK_ON_TRUCK} · Record fix: ${r}`}], kind:src?src.kind:'', details:src?src.details:'', incident:src?src.incident:'', notes:''});
+      if(ok){ closeSheet(); toast(`Record fixed – ${i.item} off ${hLabel(from)}’s list`); } };
+  });
+  draw();
+}
 function moveGear(id, from){
   const i=S.items.find(x=>x.id===id); if(!i) return; const have=Object.fromEntries(kitHolders(id))[from]||0; let q=have, to='';
   const okTo=()=>{ const h=normHolder(to); return h&&h!==from&&!/^Squad: ?$/.test(h) ? h : ''; };
@@ -1676,7 +1696,7 @@ function itemSheet(id, opt){
     : !kit&&st.action==='RETURNED'&&kitHolders(i.id).length&&!plain?`<label class="f">Check in from</label>
       ${kitHolders(i.id).map(([h,q])=>{ const v=Math.min(rq[h]??q,q); return `<div class="holdcard"><div class="row"><b style="flex:1">${isSquad(h)?'<span class="sqtag">Squad</span>'+esc(hName(h)):esc(h)} <span class="muted" style="font-weight:600">has ${q}</span></b>
         <div class="stepper"><button data-hrm="${esc(h)}" ${v>1?'':'disabled'}>−</button><input data-hrv="${esc(h)}" inputmode="numeric" value="${v}"><button data-hrp="${esc(h)}" ${v<q?'':'disabled'}>+</button></div></div>
-        <button class="btn primary block" data-hret="${esc(h)}" style="margin-top:8px">Check in ${v} from ${esc(hName(h))}</button></div>`; }).join('')}
+        <button class="btn primary block" data-hret="${esc(h)}" style="margin-top:8px">Check in ${v} from ${esc(hName(h))}</button>${canCost()?`<button class="btn block" data-hfx="${esc(h)}" style="margin-top:6px">Fix record: already back on truck</button>`:''}</div>`; }).join('')}
       <button class="btn block" id="plainRet" style="margin-top:4px">Returned, but not from anyone above</button>`
     : `<div class="row" style="margin-top:12px"><span class="muted">Quantity (${esc(i.unit)})</span>
       <div class="stepper" style="margin-left:auto"><button id="sDec">−</button><input id="sQty" inputmode="numeric" value="${qty}"><button id="sInc">+</button></div></div>
@@ -1741,6 +1761,7 @@ function itemSheet(id, opt){
         document.querySelectorAll('[data-hrm]').forEach(b=>b.onclick=()=>sethq(b.dataset.hrm,(rq[b.dataset.hrm]??hq[b.dataset.hrm])-1));
         document.querySelectorAll('[data-hrv]').forEach(n=>n.onchange=()=>sethq(n.dataset.hrv,n.value));
         const pr=$('#plainRet'); if(pr) pr.onclick=()=>{ plain=true; draw(); };
+        document.querySelectorAll('[data-hfx]').forEach(b=>b.onclick=()=>fixRecord(id, b.dataset.hfx));
         document.querySelectorAll('[data-hret]').forEach(b=>b.onclick=async()=>{ const h=b.dataset.hret, q=Math.min(rq[h]??hq[h],hq[h]);
           let kind=st.kind, details=st.details, incident=st.incident;
           if(!ctxReady()){ const src=S.log.find(l=>l.id===id && l.kind && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(h));
@@ -1847,6 +1868,7 @@ history(){
 squads(){
   document.querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cii,{action:'RETURNED', ret:b.dataset.ci}));
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveGear(b.dataset.mvi, b.dataset.mv));
+  document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>fixRecord(b.dataset.fxi, b.dataset.fx));
 },
 home(){ document.querySelectorAll('[data-go]').forEach(c=>c.onclick=()=>go(c.dataset.go)); { const s=$('#ovShore'); if(s) s.onclick=()=>openShoreBuilder(); }
   document.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{ S.inv={q:'',cat:'All',st:b.dataset.tile}; go('inventory'); }); },
