@@ -16,13 +16,34 @@ UPD = """<script>window.USAR301_BUILD="%s";
 """ % BUILD
 gh = t.replace('__GH_HEAD__', '<script src="config.js"></script>\n'+UPD)
 gh = gh.replace('<link rel="apple-touch-icon" href="data:image/png;base64,', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="x-old-touch-icon" href="data:image/png;base64,',1)
-# Sandbox link (?sandbox=1): its own Home Screen manifest + name, so "Add to Home Screen" from the
-# sandbox opens the sandbox (not the live app) and is clearly labelled.
-SBX = """<script>(function(){ if(!/[?&]sandbox/i.test(location.search)) return;
-  var m=document.querySelector('link[rel="manifest"]'); if(m) m.href='manifest-sandbox.webmanifest';
-  var t=document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(t) t.content='301 Sandbox';
-  document.title='USAR 301 Sandbox'; })();</script>"""
+# Sandbox lives at its own address, sandbox/, with its own Home Screen name + manifest written into the
+# page (not swapped by script – iPhone Safari kept saving the live app). Old ?sandbox=1 links forward there.
 _t = '<meta name="apple-mobile-web-app-title" content="USAR 301">'
-assert gh.count(_t)==1, 'apple title meta not found'
-gh = gh.replace(_t, _t+'\n'+SBX)
+_sb = "const SANDBOX = /[?&]sandbox/i.test(location.search);"
+assert gh.count(_t)==1 and gh.count(_sb)==1 and gh.count('<script src="config.js"></script>')==1
+sb = (gh.replace(_sb, "const SANDBOX = true; // sandbox/ build")
+        .replace('<script src="config.js"></script>\n', '')
+        .replace('<link rel="manifest" href="manifest.webmanifest">', '<link rel="manifest" href="manifest.webmanifest?v=%s">' % BUILD)
+        .replace('<link rel="apple-touch-icon" href="apple-touch-icon.png">', '<link rel="apple-touch-icon" href="../apple-touch-icon.png">')
+        .replace(_t, '<meta name="apple-mobile-web-app-title" content="301 Sandbox">')
+        .replace('<title>USAR 301 Inventory</title>', '<title>USAR 301 Sandbox</title>'))
+os.makedirs('github/sandbox', exist_ok=True)
+open('github/sandbox/index.html','w').write(sb)
+open('github/sandbox/manifest.webmanifest','w').write("""{
+  "id": "./",
+  "name": "USAR 301 Sandbox (practice)",
+  "short_name": "301 Sandbox",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eceef1",
+  "theme_color": "#15202b",
+  "icons": [
+    {"src": "../icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "../icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
+""")
+# Live page: an old ?sandbox=1 link (QR sign, decks, bookmarks) forwards to sandbox/ before anything loads
+gh = gh.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<script>if(/[?&]sandbox/i.test(location.search)) location.replace(location.pathname.replace(/[^/]*$/,"")+"sandbox/");</script>', 1)
 open('github/index.html','w').write(gh)

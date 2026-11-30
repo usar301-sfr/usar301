@@ -4,7 +4,7 @@ Inventory, check-off and logistics app for **USAR 301**, the 26' box truck of Su
 Owner: Specialized Chief Chris Savage. Admins: **Chris Savage** and **Chad Lobo** (PINs live only in the Google Sheet's Admins tab – never read, print or commit them).
 
 - Live app (crews): https://usar301-sfr.github.io/usar301/
-- Sandbox (practice, never touches live data): https://usar301-sfr.github.io/usar301/?sandbox=1
+- Sandbox (practice, never touches live data): https://usar301-sfr.github.io/usar301/sandbox/ (old `?sandbox=1` links forward there)
 - **This repo is public** (free GitHub Pages). Nothing secret goes here: no PINs, vendor account numbers, or personal info beyond the crew roster that is already in the page.
 
 ## Layout
@@ -13,7 +13,7 @@ Owner: Specialized Chief Chris Savage. Admins: **Chris Savage** and **Chad Lobo*
 | `index.html` | **Published app** (built – do not edit by hand) |
 | `config.js` | `window.USAR301_API = '<Apps Script /exec URL>'` – empty = preview mode |
 | `manifest.webmanifest`, icons | Home-screen install (live: `id`/`start_url` `./`) |
-| `manifest-sandbox.webmanifest` | Home-screen install from the sandbox link: `start_url ./?sandbox=1`, name "301 Sandbox". `build.py` adds a head script that swaps the manifest + title when the URL has `?sandbox` – without it, Add to Home Screen from the sandbox opened the **live** app |
+| `sandbox/` | **Built** sandbox copy (`index.html` with `SANDBOX = true`, Home Screen name "301 Sandbox", own `manifest.webmanifest`, no `config.js`). Its own address so Add to Home Screen saves the sandbox – a script-swapped manifest on `?sandbox=1` still saved the **live** app on iPhone. The live page forwards `?sandbox=1` here. |
 | `src/app/Index.template.html` | **App source** – all HTML/CSS/JS in one file |
 | `src/app/shore.js` | Shore Builder (FOG shore types, cut lists, nails) – injected at `/*__SHORE__*/` |
 | `src/app/build.py` | Builds `src/app/Index.html` (Apps Script/preview copy) and `src/app/github/index.html` (Pages copy) |
@@ -34,7 +34,7 @@ python3 build.py                                   # placeholders: __PATCH__ __S
 python3 tests/test_app.py                          # each test prints "errors: []" when clean (uses /usr/bin/google-chrome)
 for t in tests/test_*.py; do echo -n "$t "; timeout 110 python3 $t 2>&1 | tail -1; done
 node tests/gs/gs_close.js                          # backend mocks
-cp github/index.html ../../index.html              # then commit + push main; Pages deploys in ~1 min
+cp github/index.html ../../index.html && cp github/sandbox/* ../../sandbox/   # then commit + push main; Pages deploys in ~1 min
 gh api repos/usar301-sfr/usar301/actions/runs --jq '.workflow_runs[0] | .status+" "+(.conclusion//"")+" "+.head_sha[0:7]'
 ```
 - `build.py` stamps `window.USAR301_BUILD`; open phones auto-reload to the new build (keeps `?sandbox=1`).
