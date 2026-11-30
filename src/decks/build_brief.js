@@ -162,7 +162,7 @@ function stat(s, n, label, x, y, color) {
 { const s = slide('CONTENT', 'Accountability');
   s.addText('Access and security', { placeholder: 'title' });
   const cards = [['Members', 'Sign in with name, unit and shift. Can log, check off, issue and return gear, and send ideas.', C.accent3],
-                 ['Admins', 'Chief Savage and Chad Lobo. Add or edit items, assign check-offs, see costs and reports, answer tickets. PIN locks for 15 minutes after 5 wrong tries.', C.accent1],
+                 ['Admins', 'Chief Savage and Chad Lobo. Add or edit items, assign check-offs, see costs and reports, see who is logged in, answer tickets. PIN locks for 15 minutes after 5 wrong tries.', C.accent1],
                  ['The data', 'Lives in the department Google Sheet. Sharing is restricted; the app talks to it through a Google script, not an open link.', C.accent4]];
   cards.forEach((c, i) => { const x = 0.6 + i * 4.1;
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: 3.8, h: 4.3, rectRadius: 0.15, fill: { color: C.background2 }, objectName: 'sec card ' + (i + 1) });
@@ -185,14 +185,17 @@ function stat(s, n, label, x, y, color) {
 { const s = slide('DARK', 'Next steps');
   s.addText('Next steps', { placeholder: 'title' });
   s.addText([
-    { text: 'Done: app live, QR sign in the truck, crew training deck with walk-through scenarios', options: { bullet: true, breakLine: true } },
+    { text: 'Done: app live, QR sign in the truck, sandbox for practice, crew training deck with walk-through scenarios', options: { bullet: true, breakLine: true } },
     { text: 'Now: train all three shifts and use it on every USAR 301 response and training', options: { bullet: true, breakLine: true } },
     { text: 'Review monthly: cost reports and the Ideas & Issues list with command staff', options: { bullet: true, breakLine: true } },
     { text: 'For discussion: extend the same app to other Special Operations units and apparatus', options: { bullet: true } }],
-    { x: 0.7, y: 4.0, w: 11.8, h: 2.8, fontSize: 19, color: 'D0D7DE', valign: 'top', margin: 0, paraSpaceAfter: 8, isTextBox: true, objectName: 'next steps' });
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 9.9, y: 0.55, w: 2.8, h: 3.15, rectRadius: 0.15, fill: { color: C.background1 }, objectName: 'sandbox card' });
-  s.addText('TRY IT: SANDBOX', { x: 9.9, y: 0.65, w: 2.8, h: 0.35, fontSize: 13, bold: true, color: C.accent1, align: 'center', margin: 0, isTextBox: true });
-  s.addImage({ path: path.join(__dirname, 'qr_sandbox.png'), x: 10.3, y: 1.05, w: 2.0, h: 2.0, altText: 'QR code for the practice sandbox', objectName: 'qr sandbox' });
-  s.addText('Practice copy – nothing touches the real truck', { x: 10.0, y: 3.08, w: 2.6, h: 0.5, fontSize: 11, color: C.text2, align: 'center', valign: 'middle', margin: 0, isTextBox: true }); }
+    { x: 0.7, y: 4.1, w: 11.8, h: 2.8, fontSize: 19, color: 'D0D7DE', valign: 'top', margin: 0, paraSpaceAfter: 8, isTextBox: true, objectName: 'next steps' });
+  [['OPEN THE APP: LIVE', 'qr.png', 'usar301-sfr.github.io/usar301', 'Real truck inventory', 7.0, C.accent4],
+   ['TRY IT: SANDBOX', 'qr_sandbox.png', 'usar301-sfr.github.io/usar301/sandbox', 'Practice copy – nothing touches the real truck', 9.95, C.accent1]].forEach(([h, img, url, sub, x, col], i) => {
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 0.45, w: 2.8, h: 3.35, rectRadius: 0.15, fill: { color: C.background1 }, objectName: 'qr card ' + (i + 1) });
+    s.addText(h, { x, y: 0.55, w: 2.8, h: 0.35, fontSize: 13, bold: true, color: col, align: 'center', margin: 0, isTextBox: true });
+    s.addImage({ path: path.join(__dirname, img), x: x + 0.4, y: 0.95, w: 2.0, h: 2.0, altText: 'QR code: ' + url, objectName: 'qr ' + (i + 1) });
+    s.addText([{ text: url, options: { fontSize: 9, bold: true, breakLine: true } }, { text: sub, options: { fontSize: 10 } }], { x: x + 0.1, y: 2.98, w: 2.6, h: 0.75, color: C.text2, align: 'center', valign: 'middle', margin: 0, isTextBox: true });
+  }); }
 
 (async () => { await pres.writeFile({ fileName: 'USAR301_Command_Briefing.pptx' }); await applyTheme('USAR301_Command_Briefing.pptx', THEME); console.log('ok'); })();

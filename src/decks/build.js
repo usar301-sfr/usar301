@@ -352,7 +352,7 @@ scenario(5, 'Training night: rakers',
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 9.2, y: 1.6, w: 3.4, h: 4.1, rectRadius: 0.15, fill: { color: C.background1 }, objectName: 'QR card' });
   s.addText('PRACTICE SANDBOX', { x: 9.3, y: 1.62, w: 3.2, h: 0.32, fontSize: 13, bold: true, color: C.accent1, align: 'center', margin: 0, isTextBox: true });
   s.addImage({ path: path.join(__dirname, 'qr_sandbox.png'), x: 9.6, y: 1.95, w: 2.6, h: 2.6, altText: 'QR code for the USAR 301 practice sandbox', objectName: 'QR code close sandbox' });
-  s.addText('usar301-sfr.github.io/usar301/?sandbox=1', { x: 9.3, y: 4.8, w: 3.2, h: 0.6, fontSize: 14, bold: true, color: C.text1, align: 'center', valign: 'middle', margin: 0, isTextBox: true });
+  s.addText('usar301-sfr.github.io/usar301/sandbox', { x: 9.3, y: 4.8, w: 3.2, h: 0.6, fontSize: 14, bold: true, color: C.text1, align: 'center', valign: 'middle', margin: 0, isTextBox: true });
   s.addImage({ path: path.join(__dirname, 'patch.png'), x: 0.7, y: 0.6, w: 1.45, h: 1.6, altText: 'Special Operations patch', objectName: 'patch close' });
   s.addNotes('Hands-on drill: everyone scans the Sandbox code. It is the same app with practice data that stays on each phone, so nothing reaches the real inventory or the Sheet. Admin screens in the Sandbox: sign in as Chris Savage, PIN 0000.'); }
 
