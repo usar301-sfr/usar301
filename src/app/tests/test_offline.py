@@ -94,11 +94,89 @@ async def section_cache(b, base):
     check("cache: status says Offline:", 'Offline' in await pg.inner_text('#status'), True)
     await ctx.close()
 
+TOAST = "📶 No signal – saved on this phone. It'll send automatically."
+async def sub(pg, iid, qty, action='USED', note=''):
+    n = json.dumps(note)
+    await pg.evaluate(f"window.__r=undefined; submit({{action:'{action}', lines:[{{id:'{iid}', qty:{qty}, note:{n}}}], kind:'Training', details:'Off test', incident:'', notes:''}}).then(v=>window.__r=v); 0")
+    await pg.wait_for_timeout(700); return await pg.evaluate("window.__r")
+
+async def section_queue(b, base):
+    fake = FakeGAS()
+    ctx, pg = await open_app(b, base, fake); await signin(pg)
+    pg.on("dialog", lambda d: asyncio.ensure_future(d.accept()))
+    check("queue: server is apiVersion 7:", await pg.evaluate("S.apiv"), 7)
+    A, B = [x['id'] for x in fake.items if not x['kit'] and int(x['full']) >= 6][:2]
+    full = next(x for x in fake.items if x['id'] == A)['full']
+    oh = lambda: pg.evaluate(f"S.items.find(i=>i.id==='{A}').onHand")
+    fake_oh = lambda i=A: next(x for x in fake.items if x['id'] == i)['onHand']
+    toast = lambda: pg.evaluate("(document.querySelector('#toast')||{}).textContent||''")
+
+    # 1) no signal: entry saved on the phone, counts update, banner, Log marks it
+    fake.offline = True
+    check("queue: offline save succeeds:", await sub(pg, A, 2), True)
+    check("queue: toast:", (await toast()).strip(), TOAST)
+    check("queue: On Hand updated on the phone:", await oh(), full - 2)
+    check("queue: banner shows 1 waiting:", '1 entry waiting to send' in (await pg.inner_text('#obBanner')), True)
+    await pg.evaluate("go('log')"); await pg.wait_for_timeout(300)
+    check("queue: Log row says waiting to send:", 'waiting to send' in (await pg.inner_text('.logrow')).lower(), True)
+    check("queue: nothing reached Google yet:", fake_oh(), full)
+    # 2) second entry, same item
+    await sub(pg, A, 1)
+    check("queue: second entry – On Hand on phone:", await oh(), full - 3)
+    check("queue: banner shows 2 waiting:", '2 entries waiting to send' in (await pg.inner_text('#obBanner')), True)
+    # a refresh tick while offline keeps the waiting entries applied
+    await pg.evaluate("refresh(true)"); await pg.wait_for_timeout(500)
+    check("queue: still applied after a failed refresh:", await oh(), full - 3)
+    # 3) signal back → Send now → both sent in order, once each
+    fake.offline = False
+    await pg.click('#obSend'); await pg.wait_for_timeout(2000)
+    sent = [e for e in fake.received if e['action'] == 'USED']
+    check("queue: both sent, in order:", [e['lines'][0]['qty'] for e in sent], [2, 1])
+    check("queue: each has its own uid:", len({e['uid'] for e in sent}) == 2 and all(e['uid'] for e in sent), True)
+    check("queue: Google's count:", fake_oh(), full - 3)
+    check("queue: phone matches Google:", await oh(), full - 3)
+    check("queue: list empty:", await pg.evaluate("JSON.parse(localStorage.getItem('usar301_outbox')||'[]').length"), 0)
+    check("queue: banner gone:", await pg.locator('#obBanner').count(), 0)
+
+    # 4) reply lost after Google wrote it → resend is ignored by Google (no double count)
+    fake.drop_reply_once = True
+    await sub(pg, A, 1)
+    check("lost reply: Google already applied it once:", fake_oh(), full - 4)
+    check("lost reply: kept on the phone to resend:", await pg.evaluate("JSON.parse(localStorage.getItem('usar301_outbox')||'[]').length"), 1)
+    await pg.click('#obSend'); await pg.wait_for_timeout(1500)
+    check("lost reply: resend not double-counted:", fake_oh(), full - 4)
+    check("lost reply: phone matches Google:", await oh(), full - 4)
+
+    # 5) Google rejects one entry → kept as couldn't send; the next one still goes
+    fake.offline = True
+    await sub(pg, B, 1); await sub(pg, A, 1)
+    fake.offline = False; fake.fail_ids = {B}
+    await pg.click('#obSend'); await pg.wait_for_timeout(2000)
+    check("reject: later entry still sent:", fake_oh(), full - 5)
+    check("reject: banner says couldn't send:", "couldn't send" in (await pg.inner_text('#obBanner')).lower(), True)
+    await pg.click('#obReview'); await pg.wait_for_timeout(300)
+    rv = await pg.inner_text('#sheet')
+    check("reject: review shows the reason:", 'Item not found' in rv, True)
+    await pg.screenshot(path="s_offline_review.png")
+    await pg.click('[data-obrm]'); await pg.wait_for_timeout(600)
+    check("reject: removed after confirm:", await pg.evaluate("JSON.parse(localStorage.getItem('usar301_outbox')||'[]').length"), 0)
+    await ctx.close()
+
+    # 6) backend not updated yet (apiVersion 6) → exactly as before: Not saved, nothing kept
+    fake6 = FakeGAS(api=6)
+    ctx, pg = await open_app(b, base, fake6); await signin(pg)
+    fake6.offline = True
+    check("api 6: offline save not kept:", await sub(pg, A, 1), False)
+    check("api 6: status Not saved:", 'Not saved' in await pg.inner_text('#status'), True)
+    check("api 6: list empty:", await pg.evaluate("JSON.parse(localStorage.getItem('usar301_outbox')||'[]').length"), 0)
+    await ctx.close()
+
 async def main():
     srv = serve(); base = f"http://127.0.0.1:{srv.server_address[1]}/usar301/"
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
         if not ONLY or 'cache' in ONLY: await section_cache(b, base)
+        if not ONLY or 'queue' in ONLY: await section_queue(b, base)
         print("errors:", errs); await b.close()
     srv.shutdown()
 asyncio.run(main())
