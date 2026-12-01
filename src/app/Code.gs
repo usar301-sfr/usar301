@@ -22,7 +22,7 @@ const TICKET_STATUS = ['New', 'Reviewing', 'Planned', 'Done', "Won't do"];
 const INV_HEADERS = ['ID', 'Location', 'Category', 'Item', 'Unit', 'Full Load', 'On Hand',
   'Spec / Model #', 'Reorder From', 'Unit Price', 'Notes', 'Last Updated', 'Updated By', 'Color', 'Kit Contents'];
 const LOG_HEADERS = ['Timestamp', 'Action', 'Item ID', 'Item', 'Qty', 'On Hand After',
-  'Incident #', 'Name', 'Unit', 'Notes', 'Type', 'Location / Training'];
+  'Incident #', 'Name', 'Unit', 'Notes', 'Type', 'Location / Training', 'Entry ID'];
 
 // Actions and what they do to On Hand
 const ACTIONS = {
@@ -166,7 +166,7 @@ function readLog_(limit) {
   return vals.reverse().map(r => ({
     ts: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
     action: r[1], id: String(r[2]), item: r[3], qty: r[4], after: r[5],
-    incident: r[6], name: r[7], unit: r[8], notes: r[9], kind: r[10] || '', details: r[11] || ''
+    incident: r[6], name: r[7], unit: r[8], notes: r[9], kind: r[10] || '', details: r[11] || '', uid: r[12] || ''
   }));
 }
 
@@ -175,7 +175,7 @@ function getData(me) {
   ensureTabs_();
   if (me && me.name) seen_(me);
   return { items: readInventory_(), log: readLog_(300), crew: readCrew_(), admins: readAdmins_().map(a => a.name),
-    assign: readAssign_(), ticketsOpen: readTickets_().filter(x => x.status === 'New').length, serverTime: new Date().toISOString(), apiVersion: 6 };
+    assign: readAssign_(), ticketsOpen: readTickets_().filter(x => x.status === 'New').length, serverTime: new Date().toISOString(), apiVersion: 7 };
 }
 
 /* ---------- Admins (PIN-protected) and section assignments ---------- */
@@ -423,6 +423,13 @@ function logEntry(entry) {
     const ss = SpreadsheetApp.getActive();
     const inv = ss.getSheetByName(INV);
     const log = ss.getSheetByName(LOG);
+    // Offline mode: a phone may resend an entry whose reply was lost – an Entry ID already in the Log is applied only once
+    const uid = clean_(entry.uid, 64);
+    if (uid) {
+      const lastRow = log.getLastRow(), n = Math.min(1000, lastRow - 1);
+      if (n > 0 && log.getRange(lastRow - n + 1, 13, n, 1).getValues().some(r => String(r[0]) === uid)) return getData();
+      if (String(log.getRange(1, 13, 1, 1).getValues()[0][0]) !== 'Entry ID') log.getRange(1, 13, 1, 1).setValues([['Entry ID']]);
+    }
     const vals = inv.getDataRange().getValues();
     const rowById = {};
     for (let i = 1; i < vals.length; i++) rowById[String(vals[i][0])] = i;
@@ -463,6 +470,7 @@ function logEntry(entry) {
       logRows.unshift([now, 'CHECK', '', 'Truck check', '', '', '', clean_(entry.name, 60), clean_(entry.unit, 30),
         clean_(entry.truck, 500), 'Check-off', '']);
     }
+    logRows.forEach(r => { while (r.length < LOG_HEADERS.length - 1) r.push(''); r.push(uid); });
     if (logRows.length) log.getRange(log.getLastRow() + 1, 1, logRows.length, LOG_HEADERS.length).setValues(logRows);
   } finally {
     lock.releaseLock();
