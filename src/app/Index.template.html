@@ -405,6 +405,25 @@ function gas(fn, ...args){
     .then(r => { if(!r.ok) throw new Error('Server error '+r.status); return r.json(); })
     .then(j => { if (j && j.error) throw new Error(j.error); return j ? j.result : null; });
 }
+/* Apply one log entry to a data copy {items, log} – the sandbox uses it, and offline mode uses it for entries waiting to send.
+   opts.pending marks the Log rows as not yet sent (uid kept so they can be matched up). */
+function applyEntry(d, e, opts){ opts=opts||{}; const now = opts.ts || new Date().toISOString(); const n0 = d.log.length;
+  (e.lines||[]).forEach(l=>{
+    const it = d.items.find(x=>x.id===l.id); if(!it) return;
+    const q = Math.max(0, Number(l.qty)||0); if(e.action!=='COUNT' && !q) return;
+    const pc = l.piece ? String(l.piece) : ''; if(pc && e.action==='COUNT') return;
+    const after = pc ? (it.onHand||0) : e.action==='COUNT' ? q : Math.max(0, (it.onHand||0) + SIGN[e.action]*q);
+    if(!pc){ it.onHand = after; it.updated = now; it.updatedBy = e.name + (e.unit? ' – '+e.unit:''); }
+    const ln = l.note||e.notes||'';
+    d.log.unshift({ts:now, action:e.action, id:it.id, item:pc? it.item+' › '+pc : it.item, qty:q, after, incident:e.incident||'', name:e.name, unit:e.unit||'', notes:pc? 'Kit piece: '+pc+(ln?' · '+ln:'') : ln, kind:e.kind||'', details:e.details||''});
+  });
+  if(e.action==='COUNT' && Array.isArray(e.secNotes)) e.secNotes.slice().reverse().forEach(s=>{ if(s&&String(s.note||'').trim()) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Section note – '+s.loc, qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:s.note, kind:'Check-off', details:''}); });
+  if(e.action==='CLOSED'||e.action==='REOPENED'){ if(!String(e.details||'').trim()) throw new Error('Pick the incident or training');
+    d.log.unshift({ts:now, action:e.action, id:'', item:(e.kind==='Training'?'Training':'Incident')+(e.action==='CLOSED'?' closed out':' reopened'), qty:'', after:'', incident:e.incident||'', name:e.name, unit:e.unit||'', notes:e.notes||'', kind:e.kind, details:e.details}); }
+  if(e.action==='COUNT' && e.truck) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Truck check', qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:e.truck, kind:'Check-off', details:''});
+  if(opts.pending) d.log.slice(0, d.log.length-n0).forEach(r=>{ r.pending=true; r.uid=e.uid; });
+  return d;
+}
 const demo = {
   load(){
     const saved = sget('usar301_demo_v61');
@@ -445,21 +464,7 @@ const demo = {
     this.alog(d,who,id,d.items[k].item,'Removed item from '+d.items[k].loc); d.items.splice(k,1); this.save(d); return this.getData(); },
   async saveCrew(a,rows){ const who=this.auth(a); const d=this.load(); d.crew=rows; this.alog(d,who,'','Crew roster','Roster saved · '+rows.length+' people'); this.save(d); return this.getData(); },
   async saveAssignments(a,rows){ const who=this.auth(a); const d=this.load(); d.assign=rows; this.alog(d,who,'','Check-off assignments',rows.length+' sections assigned'); this.save(d); return this.getData(); },
-  async logEntry(e){
-    const d = this.load(); const now = new Date().toISOString();
-    (e.lines||[]).forEach(l=>{
-      const it = d.items.find(x=>x.id===l.id); if(!it) return;
-      const q = Math.max(0, Number(l.qty)||0); if(e.action!=='COUNT' && !q) return;
-      const pc = l.piece ? String(l.piece) : ''; if(pc && e.action==='COUNT') return;
-      const after = pc ? (it.onHand||0) : e.action==='COUNT' ? q : Math.max(0, (it.onHand||0) + SIGN[e.action]*q);
-      if(!pc){ it.onHand = after; it.updated = now; it.updatedBy = e.name + (e.unit? ' – '+e.unit:''); }
-      const ln = l.note||e.notes||'';
-      d.log.unshift({ts:now, action:e.action, id:it.id, item:pc? it.item+' › '+pc : it.item, qty:q, after, incident:e.incident||'', name:e.name, unit:e.unit||'', notes:pc? 'Kit piece: '+pc+(ln?' · '+ln:'') : ln, kind:e.kind||'', details:e.details||''});
-    });
-    if(e.action==='COUNT' && Array.isArray(e.secNotes)) e.secNotes.slice().reverse().forEach(s=>{ if(s&&String(s.note||'').trim()) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Section note – '+s.loc, qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:s.note, kind:'Check-off', details:''}); });
-    if(e.action==='CLOSED'||e.action==='REOPENED'){ if(!String(e.details||'').trim()) throw new Error('Pick the incident or training');
-      d.log.unshift({ts:now, action:e.action, id:'', item:(e.kind==='Training'?'Training':'Incident')+(e.action==='CLOSED'?' closed out':' reopened'), qty:'', after:'', incident:e.incident||'', name:e.name, unit:e.unit||'', notes:e.notes||'', kind:e.kind, details:e.details}); }
-    if(e.action==='COUNT' && e.truck) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Truck check', qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:e.truck, kind:'Check-off', details:''});
+  async logEntry(e){ const d = this.load(); applyEntry(d, e);
     this.save(d); return d;
   }
 };
@@ -558,15 +563,23 @@ let lastSig='';
 async function refresh(silent){
   if(!silent) setStatus('saving','Syncing…');
   try{
-    const d = await api.getData(); lastSync=new Date();
+    const d = await api.getData(); lastSync=new Date(); if(LIVE) saveDataCache(d);
     const sig = JSON.stringify([d.items.map(i=>[i.id,i.onHand,i.full,i.item,i.loc]), d.log.length, d.log[0]&&d.log[0].ts]);
     S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
     if(sig!==lastSig || !silent) S.rep.all=null;
     if(!silent || sig!==lastSig) render();
     lastSig=sig;
   }
-  catch(e){ setStatus('off','Offline'); if(!silent) toast('Could not load: '+(e.message||e)); }
+  catch(e){
+    // No signal: start from the inventory saved on this phone (live only), so the app still works on scene
+    const c = LIVE && !S.items.length ? loadDataCache() : null;
+    if(c){ S.items=c.items; S.log=c.log; S.apiv=c.apiVersion||1; S.admins=c.admins||[]; S.assign=c.assign||[]; S.ticketsOpen=c.ticketsOpen||0; if(c.crew&&c.crew.length){ S.crew=c.crew; syncMe(); } render(); }
+    const when = c && c.savedAt ? ' · last synced '+hhmm(new Date(c.savedAt)) : '';
+    setStatus('off','Offline'+when); if(!silent && !c) toast('Could not load: '+(e.message||e)); }
 }
+/* The last inventory Google sent, kept on this phone for starting up with no signal (live app only) */
+function saveDataCache(d){ try{ localStorage.setItem('usar301_data_cache', JSON.stringify({...d, savedAt:new Date().toISOString()})); }catch(e){} }
+function loadDataCache(){ try{ const c=JSON.parse(localStorage.getItem('usar301_data_cache')||'null'); return c&&Array.isArray(c.items)? c : null; }catch(e){ return null; } }
 /* auto-refresh every 30 s – skipped while someone is filling out a form */
 const busy = () => ['quick','checkoff'].includes(S.route) || $('#sheet').classList.contains('open') ||
   (document.activeElement && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) || document.hidden;
