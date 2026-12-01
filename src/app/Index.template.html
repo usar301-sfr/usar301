@@ -47,6 +47,8 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
 .navcard{cursor:pointer}
+.sharecard{text-align:center;padding:18px 14px}.sharecard img{display:block;width:min(86vw,380px);height:auto;margin:0 auto;image-rendering:pixelated;background:#fff}
+.shareurl{margin-top:10px;font-weight:800;font-size:16px;overflow-wrap:anywhere}.sharesteps{margin:8px 0 0 20px;padding:0;line-height:1.6}
 .chip.chipwarn:not(.on){background:#fff4dd;border-color:#e8b04b;color:#7a4b00;font-weight:800}
 .stillneed{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:999px;background:#fff4dd;color:#7a4b00;font-weight:800;font-size:13px}
 .navcard h3{font-family:var(--head);font-size:21px;margin:0 0 4px;letter-spacing:.4px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
@@ -626,7 +628,7 @@ async function submit(entry){
 
 /* ---------- navigation ---------- */
 const MENU = [
-  ['Truck', [['home','Overview','🏠'],['inventory','Logistics','📦'],['checkoff','Check-Off','✅']]],
+  ['Truck', [['home','Overview','🏠'],['inventory','Logistics','📦'],['checkoff','Check-Off','✅'],['share','Share the app (QR code)','📱']]],
   ['On scene', [['quick','Log Used / Returned','📝'],['shore','Shore Builder','🔨'],['squads','Squads & Issued Gear','👥'],['weather','Weather','🌦️']]],
   ['Records', [['closeout','Close Out a Call / Training','🏁'],['history','History','📜'],['restock','Restock List','🛒'],['log','Activity Log','🗂️'],['reports','Reports','📊']]],
   ['Help', [['tickets','Ideas & Issues','💡'],['cuts','Shoring Cut Sheet','📐'],['help','How to use','❓']]]
@@ -1212,6 +1214,18 @@ weather(){
      <div style="margin-left:auto;white-space:nowrap"><b>${Math.round(d.temperature_2m_max[i])}°</b> <span class="muted">${Math.round(d.temperature_2m_min[i])}°</span></div></div>`).join('')}</div>
   <p class="muted" style="font-size:12px;margin-top:10px">Updated ${esc(hhmm(new Date(W.at)))} · Forecast: Open-Meteo · Alerts: National Weather Service${alerts.length?'':' (no active alerts)'} ·
     <a href="https://forecast.weather.gov/MapClick.php?lat=${W.loc.lat}&lon=${W.loc.lon}" target="_blank" rel="noopener">NWS forecast ›</a></p>`;
+},
+share(){
+  const url = SANDBOX ? 'https://usar301-sfr.github.io/usar301/sandbox/' : 'https://usar301-sfr.github.io/usar301/';
+  const qr = SANDBOX ? '__QR_SANDBOX__' : '__QR_LIVE__';
+  return `<h1>Share the app <small>${SANDBOX?'Sandbox':'USAR 301'}</small></h1>
+  <p class="sub">Hold this up so someone else can scan it and sign in on their own phone.</p>
+  <div class="card sharecard"><img id="shareQR" alt="QR code for ${esc(url)}" src="data:image/png;base64,${qr}">
+    <div class="shareurl">${esc(url.replace('https://',''))}</div>${SANDBOX?'<div class="muted" style="font-size:12.5px;margin-top:4px">Sandbox – practice only, never touches the real inventory</div>':''}</div>
+  <div class="card"><b>For the person scanning</b><ol class="sharesteps">
+    <li>Point your <b>camera</b> at the code and tap the link.</li>
+    <li>Pick <b>your name</b> to sign in.</li>
+    <li>In Safari: Share ▸ <b>Add to Home Screen</b> (Android: ⋮ ▸ Add to Home screen).</li></ol></div>`;
 },
 help(){
   return `<h1>How to use</h1>

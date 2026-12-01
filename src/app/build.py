@@ -1,5 +1,9 @@
 import os; os.chdir(os.path.dirname(os.path.abspath(__file__))); os.makedirs('github', exist_ok=True)
 t=open('Index.template.html').read().replace('/*__SHORE__*/', open('shore.js').read())
+import base64
+_b64=lambda f: base64.b64encode(open(f,'rb').read()).decode()
+# Share-the-app QR codes (Menu ▸ Share the app): live link and sandbox link, built into the page
+t=t.replace('__QR_LIVE__',_b64('qr_live.png')).replace('__QR_SANDBOX__',_b64('qr_sandbox.png'))
 t=t.replace('__PATCH__',open('patch_b64.txt').read()).replace('__SEED__',open('seed.json').read().strip()).replace('__WM__',open('patch_wm_b64.txt').read().strip()).replace('__CREW__',open('crew.json').read().strip())
 # Apps Script copy (and Claude preview): no extra head tags
 open('Index.html','w').write(t.replace('__GH_HEAD__',''))

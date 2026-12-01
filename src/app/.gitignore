@@ -4,3 +4,5 @@ github/
 # screenshots the tests write
 *.png
 !USAR301_icon.png
+!qr_live.png
+!qr_sandbox.png
