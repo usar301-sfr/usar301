@@ -14,6 +14,7 @@ Owner: Specialized Chief Chris Savage. Admins: **Chris Savage** and **Chad Lobo*
 | `config.js` | `window.USAR301_API = '<Apps Script /exec URL>'` – empty = preview mode |
 | `manifest.webmanifest`, icons | Home-screen install (live: `id`/`start_url` `./`) |
 | `sandbox/` | **Built** sandbox copy (`index.html` with `SANDBOX = true`, Home Screen name "301 Sandbox", own `manifest.webmanifest`, no `config.js`). Its own address so Add to Home Screen saves the sandbox – a script-swapped manifest on `?sandbox=1` still saved the **live** app on iPhone. The live page forwards `?sandbox=1` here. |
+| `sw.js` | **Built** service worker (offline mode) from `src/app/sw.template.js`: one saved copy for live, sandbox and FOG (scope `/usar301/`), cache `usar301-<BUILD>`; pages/config network-first (4 s), pictures cache-first, Google Fonts stale-while-refresh, Apps Script untouched |
 | `src/app/Index.template.html` | **App source** – all HTML/CSS/JS in one file |
 | `src/app/shore.js` | Shore Builder (FOG shore types, cut lists, nails) – injected at `/*__SHORE__*/` |
 | `src/app/build.py` | Builds `src/app/Index.html` (Apps Script/preview copy) and `src/app/github/index.html` (Pages copy) |
@@ -35,7 +36,7 @@ python3 build.py                                   # placeholders: __PATCH__ __S
 python3 tests/test_app.py                          # each test prints "errors: []" when clean (uses /usr/bin/google-chrome)
 for t in tests/test_*.py; do echo -n "$t "; timeout 110 python3 $t 2>&1 | tail -1; done
 node tests/gs/gs_close.js                          # backend mocks
-cp github/index.html ../../index.html && cp github/sandbox/* ../../sandbox/   # then commit + push main; Pages deploys in ~1 min
+cp github/index.html ../../index.html && cp github/sandbox/* ../../sandbox/ && cp github/sw.js ../../sw.js   # then commit + push main; Pages deploys in ~1 min
 gh api repos/usar301-sfr/usar301/actions/runs --jq '.workflow_runs[0] | .status+" "+(.conclusion//"")+" "+.head_sha[0:7]'
 ```
 - `build.py` stamps `window.USAR301_BUILD`; open phones auto-reload to the new build (keeps `?sandbox=1`).
@@ -46,7 +47,7 @@ gh api repos/usar301-sfr/usar301/actions/runs --jq '.workflow_runs[0] | .status+
 Claude cannot deploy Apps Script. After editing `src/app/Code.gs`, send the file to Chief Savage with:
 **paste into Apps Script ▸ Deploy ▸ Manage deployments ▸ ✏️ ▸ New version** (never "New deployment" – that changes the URL).
 - Bump `apiVersion` in `getData()` whenever the page needs a new server function, and gate the feature on `S.apiv >= N` in the page (demo/sandbox uses the latest).
-- Current: **apiVersion 6** (5 = Close Out, 4 = Ideas & Issues tickets, 6 = Who's Logged In / Sign-ins tab).
+- Current: **apiVersion 7** (5 = Close Out, 4 = Ideas & Issues tickets, 6 = Who's Logged In / Sign-ins tab, 7 = offline Entry ID de-dupe – Log column 13 `Entry ID`).
 - Server functions callable from the page are only those listed in `API_FNS`.
 
 ## Data conventions (Sheet tabs: Inventory, Log, Crew, Admins, Assignments, Tickets, Sign-ins)
@@ -61,6 +62,7 @@ Claude cannot deploy Apps Script. After editing `src/app/Code.gs`, send the file
 - Shore Builder: `use=0.893` = fraction of a board used (length-used charge); `nocharge` = inventory-only; nail boxes `box=left/per`.
 - Prices are admin-only in the UI (`canCost()`) and need the admin **PIN unlock** (`S.adm.ok` for that same name), not just an admin's name typed at sign-in; Reports is admin-only. Not-yet-unlocked admins see a 🔒 `costLock()` prompt. Tests that check prices/Reports sign in as Chris Savage, then unlock with demo PIN 0000 (`go('admin')` → `#admPin` → `#admGo`).
 - Prices still reach every phone in the data (`getData`) and the seed baked into the public page – the UI hides them; it is not a hard security boundary.
+- **Offline mode** (live, server apiVersion ≥ 7 – `canQueue()`): every entry gets `uid`; Code.gs ignores a uid already in the last 1,000 Log rows. A network failure (`isNetErr`: no connection, 25 s timeout, 5xx) in `submit()` → `queueEntry` into `localStorage.usar301_outbox`, applied locally with `applyEntry(S, e, {pending:true})` (shared with the sandbox's `demo.logEntry`), toast "📶 No signal – saved on this phone…". While anything waits, new entries queue behind it (order kept). `flushOutbox()` sends oldest first on start / `online` / visible / 30 s tick / Send now; app errors become "couldn't send" (Review: Try again / Remove). `overlayPending()` re-applies waiting entries after every getData. Last getData kept in `localStorage.usar301_data_cache` for offline start ("Offline · last synced"). At apiVersion 6 nothing is queued (old behaviour). Tests: `tests/test_offline.py` (fake Apps Script; sections cache / queue / sw), `tests/gs/gs_uid.js`.
 - The page keeps the user's current incident/training in localStorage (`usar301_ctx`), kept until "Done" or 5 quiet days.
 
 ## Testing in the page

@@ -49,6 +49,8 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
 .navcard{cursor:pointer}
+.obb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:10px 14px;background:#e8f1fb;border-bottom:1px solid #b9d3ee;color:#123a63;font-weight:700;font-size:14px}.obb span{flex:1;min-width:180px}.obb.bad{background:#fdecec;border-color:#f1b5b5;color:#7f1d1d}.obb .btn{padding:7px 12px}
+.a.PEND{background:#e8f1fb;color:#123a63}.logrow.pend{border-style:dashed}
 .outn{color:#9a3412}
 .sharecard{text-align:center;padding:18px 14px}.sharecard img{display:block;width:min(86vw,380px);height:auto;margin:0 auto;image-rendering:pixelated;background:#fff}
 .shareurl{margin-top:10px;font-weight:800;font-size:16px;overflow-wrap:anywhere}.sharesteps{margin:8px 0 0 20px;padding:0;line-height:1.6}
@@ -378,7 +380,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1796155834";
+<script>window.USAR301_BUILD="1796157660";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -411,9 +413,74 @@ const API_URL = SANDBOX ? '' : String(window.USAR301_API || '').trim();
 const LIVE = GAS || !!API_URL;
 function gas(fn, ...args){
   if (GAS) return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
-  return fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
-    .then(r => { if(!r.ok) throw new Error('Server error '+r.status); return r.json(); })
-    .then(j => { if (j && j.error) throw new Error(j.error); return j ? j.result : null; });
+  const ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(()=>ac.abort(), 25000) : 0;
+  const net = m => Object.assign(new Error(m), {net:true});
+  return fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}), signal: ac?ac.signal:undefined })
+    .then(r => { if(!r.ok) throw (r.status>=500 ? net('Server error '+r.status) : new Error('Server error '+r.status)); return r.json().catch(()=>{ throw net('No reply'); }); },
+          e => { throw net(e && e.name==='AbortError' ? 'Timed out' : 'No connection'); })
+    .then(j => { if (j && j.error) throw new Error(j.error); return j ? j.result : null; })
+    .finally(() => clearTimeout(tm));
+}
+const isNetErr = e => !!(e && e.net);
+/* ---------- Offline: entries waiting to send (live app, server apiVersion ≥ 7) ---------- */
+const OB_KEY='usar301_outbox', OB_TOAST="📶 No signal – saved on this phone. It'll send automatically.";
+const canQueue = () => LIVE && S.apiv >= 7;
+const newUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+function outbox(){ try{ const o=JSON.parse(localStorage.getItem(OB_KEY)||'[]'); return Array.isArray(o)? o : []; }catch(e){ return []; } }
+function saveOutbox(o){ try{ localStorage.setItem(OB_KEY, JSON.stringify(o)); }catch(e){} }
+function queueEntry(e){ const o=outbox(); o.push({uid:e.uid, entry:e, at:new Date().toISOString()}); saveOutbox(o); }
+/* Waiting entries re-applied on top of whatever Google last sent, oldest first; their Log rows are marked pending */
+function overlayPending(){ outbox().filter(o=>!o.err).forEach(o=>{ try{ applyEntry(S, o.entry, {pending:true, ts:o.at}); }catch(e){} }); }
+let obBusy=false;
+async function flushOutbox(){
+  if(obBusy || !canQueue() || !outbox().some(o=>!o.err)) { renderBanner(); return; }
+  obBusy=true; let changed=false;
+  try{ for(const o of outbox()){ if(o.err) continue;
+      try{ await gas('logEntry', o.entry); saveOutbox(outbox().filter(x=>x.uid!==o.uid)); changed=true; }
+      catch(e){ if(isNetErr(e)) break; saveOutbox(outbox().map(x=>x.uid===o.uid? {...x, err:String(e.message||e)} : x)); changed=true; } } }
+  finally{ obBusy=false; }
+  if(changed){ await refresh(true); render(); } else renderBanner();
+}
+function renderBanner(){
+  let w=$('#obWrap'); const o=outbox(), wait=o.filter(x=>!x.err).length, bad=o.length-wait;
+  if(!LIVE || !o.length){ if(w) w.remove(); return; }
+  if(!w){ w=document.createElement('div'); w.id='obWrap'; $('#view').before(w); }
+  w.innerHTML=`<div id="obBanner" class="obb ${bad?'bad':''}"><span>${wait?`📶 ${wait} entr${wait>1?'ies':'y'} waiting to send – they'll send automatically`:''}${wait&&bad?'<br>':''}${bad?`⚠ ${bad} couldn't send`:''}</span>
+    ${wait?'<button class="btn" id="obSend">Send now</button>':''}${bad?'<button class="btn" id="obReview">Review</button>':''}</div>`;
+  const sb=$('#obSend'); if(sb) sb.onclick=()=>{ sb.disabled=true; sb.textContent='Sending…'; flushOutbox(); };
+  const rb=$('#obReview'); if(rb) rb.onclick=openOutboxReview;
+}
+function openOutboxReview(){
+  const bad=outbox().filter(o=>o.err);
+  if(!bad.length){ closeSheet(); renderBanner(); return; }
+  openSheet(`<h3>Couldn't send</h3><p class="sub">Google turned these down, so they were never saved. Try again, or remove them and log it again the right way.</p>
+    ${bad.map(o=>`<div class="card"><b>${esc(ACTION_LABEL[o.entry.action]||o.entry.action)}</b> · ${esc((o.entry.lines||[]).map(l=>{ const it=S.items.find(i=>i.id===l.id); return (l.qty||'')+' × '+(it?it.item:l.id); }).join(', '))}
+      <div class="muted" style="font-size:12.5px;margin-top:3px">${esc(fmtTime(o.at))}${o.entry.details?' · '+esc(o.entry.details):''}</div>
+      <div style="color:var(--miss);font-weight:700;margin-top:6px">${esc(o.err)}</div>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-obrt="${esc(o.uid)}">Try again</button><button class="btn" data-obrm="${esc(o.uid)}">Remove</button></div></div>`).join('')}`, ()=>{
+    document.querySelectorAll('[data-obrt]').forEach(b=>b.onclick=()=>{ saveOutbox(outbox().map(x=>x.uid===b.dataset.obrt? {uid:x.uid, entry:x.entry, at:x.at} : x)); closeSheet(); flushOutbox(); });
+    document.querySelectorAll('[data-obrm]').forEach(b=>b.onclick=()=>{ if(!confirm('Remove this entry? It was never saved to Google.')) return;
+      saveOutbox(outbox().filter(x=>x.uid!==b.dataset.obrm)); openOutboxReview(); renderBanner(); });
+  });
+}
+/* Apply one log entry to a data copy {items, log} – the sandbox uses it, and offline mode uses it for entries waiting to send.
+   opts.pending marks the Log rows as not yet sent (uid kept so they can be matched up). */
+function applyEntry(d, e, opts){ opts=opts||{}; const now = opts.ts || new Date().toISOString(); const n0 = d.log.length;
+  (e.lines||[]).forEach(l=>{
+    const it = d.items.find(x=>x.id===l.id); if(!it) return;
+    const q = Math.max(0, Number(l.qty)||0); if(e.action!=='COUNT' && !q) return;
+    const pc = l.piece ? String(l.piece) : ''; if(pc && e.action==='COUNT') return;
+    const after = pc ? (it.onHand||0) : e.action==='COUNT' ? q : Math.max(0, (it.onHand||0) + SIGN[e.action]*q);
+    if(!pc){ it.onHand = after; it.updated = now; it.updatedBy = e.name + (e.unit? ' – '+e.unit:''); }
+    const ln = l.note||e.notes||'';
+    d.log.unshift({ts:now, action:e.action, id:it.id, item:pc? it.item+' › '+pc : it.item, qty:q, after, incident:e.incident||'', name:e.name, unit:e.unit||'', notes:pc? 'Kit piece: '+pc+(ln?' · '+ln:'') : ln, kind:e.kind||'', details:e.details||''});
+  });
+  if(e.action==='COUNT' && Array.isArray(e.secNotes)) e.secNotes.slice().reverse().forEach(s=>{ if(s&&String(s.note||'').trim()) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Section note – '+s.loc, qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:s.note, kind:'Check-off', details:''}); });
+  if(e.action==='CLOSED'||e.action==='REOPENED'){ if(!String(e.details||'').trim()) throw new Error('Pick the incident or training');
+    d.log.unshift({ts:now, action:e.action, id:'', item:(e.kind==='Training'?'Training':'Incident')+(e.action==='CLOSED'?' closed out':' reopened'), qty:'', after:'', incident:e.incident||'', name:e.name, unit:e.unit||'', notes:e.notes||'', kind:e.kind, details:e.details}); }
+  if(e.action==='COUNT' && e.truck) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Truck check', qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:e.truck, kind:'Check-off', details:''});
+  if(opts.pending) d.log.slice(0, d.log.length-n0).forEach(r=>{ r.pending=true; r.uid=e.uid; });
+  return d;
 }
 const demo = {
   load(){
@@ -455,21 +522,7 @@ const demo = {
     this.alog(d,who,id,d.items[k].item,'Removed item from '+d.items[k].loc); d.items.splice(k,1); this.save(d); return this.getData(); },
   async saveCrew(a,rows){ const who=this.auth(a); const d=this.load(); d.crew=rows; this.alog(d,who,'','Crew roster','Roster saved · '+rows.length+' people'); this.save(d); return this.getData(); },
   async saveAssignments(a,rows){ const who=this.auth(a); const d=this.load(); d.assign=rows; this.alog(d,who,'','Check-off assignments',rows.length+' sections assigned'); this.save(d); return this.getData(); },
-  async logEntry(e){
-    const d = this.load(); const now = new Date().toISOString();
-    (e.lines||[]).forEach(l=>{
-      const it = d.items.find(x=>x.id===l.id); if(!it) return;
-      const q = Math.max(0, Number(l.qty)||0); if(e.action!=='COUNT' && !q) return;
-      const pc = l.piece ? String(l.piece) : ''; if(pc && e.action==='COUNT') return;
-      const after = pc ? (it.onHand||0) : e.action==='COUNT' ? q : Math.max(0, (it.onHand||0) + SIGN[e.action]*q);
-      if(!pc){ it.onHand = after; it.updated = now; it.updatedBy = e.name + (e.unit? ' – '+e.unit:''); }
-      const ln = l.note||e.notes||'';
-      d.log.unshift({ts:now, action:e.action, id:it.id, item:pc? it.item+' › '+pc : it.item, qty:q, after, incident:e.incident||'', name:e.name, unit:e.unit||'', notes:pc? 'Kit piece: '+pc+(ln?' · '+ln:'') : ln, kind:e.kind||'', details:e.details||''});
-    });
-    if(e.action==='COUNT' && Array.isArray(e.secNotes)) e.secNotes.slice().reverse().forEach(s=>{ if(s&&String(s.note||'').trim()) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Section note – '+s.loc, qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:s.note, kind:'Check-off', details:''}); });
-    if(e.action==='CLOSED'||e.action==='REOPENED'){ if(!String(e.details||'').trim()) throw new Error('Pick the incident or training');
-      d.log.unshift({ts:now, action:e.action, id:'', item:(e.kind==='Training'?'Training':'Incident')+(e.action==='CLOSED'?' closed out':' reopened'), qty:'', after:'', incident:e.incident||'', name:e.name, unit:e.unit||'', notes:e.notes||'', kind:e.kind, details:e.details}); }
-    if(e.action==='COUNT' && e.truck) d.log.unshift({ts:now, action:'CHECK', id:'', item:'Truck check', qty:'', after:'', incident:'', name:e.name, unit:e.unit||'', notes:e.truck, kind:'Check-off', details:''});
+  async logEntry(e){ const d = this.load(); applyEntry(d, e);
     this.save(d); return d;
   }
 };
@@ -568,19 +621,27 @@ let lastSig='';
 async function refresh(silent){
   if(!silent) setStatus('saving','Syncing…');
   try{
-    const d = await api.getData(); lastSync=new Date();
+    const d = await api.getData(); lastSync=new Date(); if(LIVE) saveDataCache(d);
     const sig = JSON.stringify([d.items.map(i=>[i.id,i.onHand,i.full,i.item,i.loc]), d.log.length, d.log[0]&&d.log[0].ts]);
-    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
+    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; if(LIVE) overlayPending(); S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
     if(sig!==lastSig || !silent) S.rep.all=null;
     if(!silent || sig!==lastSig) render();
     lastSig=sig;
   }
-  catch(e){ setStatus('off','Offline'); if(!silent) toast('Could not load: '+(e.message||e)); }
+  catch(e){
+    // No signal: start from the inventory saved on this phone (live only), so the app still works on scene
+    const c = LIVE && !S.items.length ? loadDataCache() : null;
+    if(c){ S.items=c.items; S.log=c.log; S.apiv=c.apiVersion||1; overlayPending(); S.admins=c.admins||[]; S.assign=c.assign||[]; S.ticketsOpen=c.ticketsOpen||0; if(c.crew&&c.crew.length){ S.crew=c.crew; syncMe(); } render(); }
+    const when = c && c.savedAt ? ' · last synced '+hhmm(new Date(c.savedAt)) : '';
+    setStatus('off','Offline'+when); if(!silent && !c) toast('Could not load: '+(e.message||e)); }
 }
+/* The last inventory Google sent, kept on this phone for starting up with no signal (live app only) */
+function saveDataCache(d){ try{ localStorage.setItem('usar301_data_cache', JSON.stringify({...d, savedAt:new Date().toISOString()})); }catch(e){} }
+function loadDataCache(){ try{ const c=JSON.parse(localStorage.getItem('usar301_data_cache')||'null'); return c&&Array.isArray(c.items)? c : null; }catch(e){ return null; } }
 /* auto-refresh every 30 s – skipped while someone is filling out a form */
 const busy = () => ['quick','checkoff'].includes(S.route) || $('#sheet').classList.contains('open') ||
   (document.activeElement && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) || document.hidden;
-setInterval(()=>{ if(!busy()){ refresh(true); if(S.route==='weather') loadWx(); if(S.route==='online') loadPresence(); } }, 30000);
+setInterval(()=>{ flushOutbox(); if(!busy()){ refresh(true); if(S.route==='weather') loadWx(); if(S.route==='online') loadPresence(); } }, 30000);
 /* while someone is filling out a form the 30-s refresh pauses – still let admins see they're on */
 setInterval(()=>{ if(S.me && S.apiv>=6 && !document.hidden && busy()) api.ping().catch(()=>{}); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !busy()) refresh(true); });
@@ -632,9 +693,13 @@ async function submit(entry){
   if(sh.length){ const why=await shortWarn(entry, sh); if(!why) return false;
     sh.forEach(o=>{ o.l.note=`NOT ON HAND −${o.short} (had ${o.have}): ${why}`+((o.l.note||entry.notes)?' · '+(o.l.note||entry.notes):''); }); }
   entry.name=S.me.name; entry.unit=S.me.unit;
+  if(canQueue() && !entry.uid) entry.uid=newUid();
+  const keep=()=>{ queueEntry(entry); applyEntry(S, entry, {pending:true}); S.rep.all=null; setStatus('off','Offline'); render(); toast(OB_TOAST); return true; };
+  if(canQueue() && outbox().some(o=>!o.err)){ keep(); flushOutbox(); return true; }   // stay in order behind entries already waiting
   setStatus('saving','Saving…');
-  try{ const d = await api.logEntry(entry); S.items=d.items; S.log=d.log; S.rep.all=null; lastSync=new Date(); idle(); render(); return true; }
-  catch(e){ setStatus('off','Not saved'); toast('Not saved: '+(e.message||e)); return false; }
+  try{ const d = await api.logEntry(entry); S.items=d.items; S.log=d.log; overlayPending(); S.rep.all=null; lastSync=new Date(); if(LIVE) saveDataCache(d); idle(); render(); return true; }
+  catch(e){ if(canQueue() && isNetErr(e)) return keep();
+    setStatus('off','Not saved'); toast('Not saved: '+(e.message||e)); return false; }
 }
 
 /* ---------- navigation ---------- */
@@ -745,7 +810,7 @@ function signIn(after){
 
 /* ---------- views ---------- */
 function render(){
-  const v = $('#view');
+  const v = $('#view'); renderBanner();
   const r = S.route;
   $('.fab')?.remove();
   { const bb=$('#backBtn'); if(bb) bb.hidden = !S.me || (r==='home' && !(S.route==='history'&&S.hist.ev)); }
@@ -892,7 +957,7 @@ log(){
   <input class="search" id="lQ" placeholder="Search item, incident #, name, unit" value="${esc(f.q)}">
   <div class="chips" style="flex-wrap:wrap;overflow:visible">${['All','REPLACE','RESTOCKED','USED','RETURNED','INCIDENT','TRAINING','COUNT','CHECK'].map(a=>`<button class="chip ${f.a===a?'on':''} ${a==='REPLACE'&&W.items?'chipwarn':''}" data-la="${a}">${a==='All'?'All':a==='TRAINING'?'Training':a==='INCIDENT'?'Incident':a==='REPLACE'?(W.items?`⚠ Needs replacing · ${W.items}`:'Needs replacing'):ACTION_LABEL[a]}</button>`).join('')}</div>
   ${f.a==='REPLACE'?`<p class="sub" style="margin:2px 2px 10px">Still waiting to be replaced. Logging it as <b>Restocked</b> (or a Check-Off count back to the full load) clears it.</p>`:''}
-  ${list.length? list.slice(0,300).map(l=>`<div class="logrow"><div class="row"><span class="a ${l.action}">${ACTION_LABEL[l.action]||l.action}</span>${l.kind==='Training'?'<span class="a TRAIN" style="margin-left:6px">Training</span>':l.kind==='Incident'?'<span class="a INC" style="margin-left:6px">Incident</span>':''}
+  ${list.length? list.slice(0,300).map(l=>`<div class="logrow ${l.pending?'pend':''}"><div class="row"><span class="a ${l.action}">${ACTION_LABEL[l.action]||l.action}</span>${l.pending?'<span class="a PEND" style="margin-left:6px">⏳ Waiting to send</span>':''}${l.kind==='Training'?'<span class="a TRAIN" style="margin-left:6px">Training</span>':l.kind==='Incident'?'<span class="a INC" style="margin-left:6px">Incident</span>':''}
      <span class="muted" style="margin-left:auto;font-size:12px">${esc(fmtTime(l.ts))}</span></div>
      <div style="margin-top:6px"><b>${esc(l.qty)}</b> × ${esc(l.item)} <span class="muted">→ on hand ${esc(l.after)}</span></div>${f.a==='REPLACE'&&W.rem.has(l)?(()=>{ const r=W.rem.get(l), n=Number(l.qty)||0; return `<div class="stillneed">⚠ ${r<n?`${r} of ${n}`:r} still needed</div>`; })():''}
      <div class="muted" style="font-size:12.5px;margin-top:3px">${esc(l.name)}${l.unit?' – '+esc(l.unit):''}${l.details?' · '+esc(l.details):''}${l.incident?' · #'+esc(l.incident):''}${l.notes?' · '+esc(l.notes):''}</div></div>`).join('')
@@ -2389,7 +2454,12 @@ checkoff(){
 };
 
 S.route = 'home';
-refresh().then(()=>{ if(!S.me) signIn(()=>render()); });
+refresh().then(()=>{ if(!S.me) signIn(()=>render()); flushOutbox(); });
+// Offline mode: keep a saved copy of the app + FOG pages on the phone (GitHub Pages copy only – not the Apps Script page or a local file)
+if('serviceWorker' in navigator && !GAS && /^https?:$/.test(location.protocol)) window.addEventListener('load', ()=>{
+  navigator.serviceWorker.register(SANDBOX ? '../sw.js' : 'sw.js', {scope: SANDBOX ? '../' : './'}).catch(()=>{}); });
+window.addEventListener('online', ()=>flushOutbox());
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) flushOutbox(); });
 </script>
 </body>
 </html>
