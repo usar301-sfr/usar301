@@ -68,7 +68,8 @@ Claude cannot deploy Apps Script. After editing `src/app/Code.gs`, send the file
 - Sign in during tests with `#siManual` → `#siName` → `#siGo`.
 
 ## Open items (unconfirmed with the Chief)
-- Sole plates assumed 4x4; sloped-floor Type 1 and crib piece specs not in the FOG; 16d collated nail box and 6x6 lumber have no price; 16d duplex default of 2 per wedge set is an estimate.
+- Sole plates assumed 4x4; sloped-floor Type 1 and crib piece specs not in the FOG; 16d duplex default of 2 per wedge set is an estimate.
+- **Decided 12/1/2026:** nails are never priced per nail – the Shore Builder's cost ignores nail box prices (nails are counted from the open box; a whole box comes off and gets replaced when used up). The 16d collated box stays unpriced on purpose. 6x6 lumber: **$50 per 10', $53 per 12'** (set in the seed/starter list; the live Sheet needs it entered via Admin ▸ Items). Test: `tests/test_nailcost.py`.
 - Considering the same app for the HazMat truck and Dive logistics (tabled 11/28/2026): plan is one shared code base with a Sheet + link per unit and per-unit features (HazMat expiration dates / meter bump-cal log; Dive cylinder hydro/VIS and service dates).
 
 ## Decks

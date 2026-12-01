@@ -224,7 +224,7 @@ function sbCompute(def, p){
   from.forEach(f=>{ const pm=priceMap(), k=f.src==='cache'? f.id+'|'+f.piece : f.id, pr=pm[k]&&pm[k].price; if(pr!=null&&pr!==''){ wholeCost+=pr*f.q; lenCost+=pr*f.q; } });
   const nails={'8d':0,'16d':0,'16d duplex':0,'8d duplex':0}; Object.entries(one.nails||{}).forEach(([k,q])=>nails[k]=q*n);
   nails['16d duplex']=Object.values(one.wedges||{}).reduce((a,q)=>a+q,0)*n*2;   // keeper nails at wedges (FOG p. 2-14), 2 per set – edit to suit
-  Object.entries(nails).forEach(([k,q])=>{ const nb=nailBox(k), pr=nb&&nb.i.price; const use=(S.sb&&S.sb.nails&&S.sb.nails[k]!=null)?S.sb.nails[k]:q; if(pr!=null&&pr!==''){ wholeCost+=use*Number(pr)/nb.per; lenCost+=use*Number(pr)/nb.per; } });
+  // Nails are not priced per nail (decided 12/1/2026): they're counted from the open box and the whole box is replaced when used up.
   const hw=(one.hw||[]).map(([l,q])=>[l,q*n]);
   return {def,p,one,parts,lumber,ply,sheets,area,from,nails,hw,warn:[...new Set(warn)],wholeCost,lenCost,missingPrice,stock};
 }
