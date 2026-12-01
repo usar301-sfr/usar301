@@ -23,12 +23,14 @@ async def main():
         await pg.fill('[data-qty="I008"]', "2")
         await pg.screenshot(path="s_quick.png")
         await pg.click("#qSave"); await pg.wait_for_timeout(300)
+        if await pg.locator('.ovw').count(): await pg.fill('#ovwN','test: count was off'); await pg.click('#ovwGo'); await pg.wait_for_timeout(300)  # Not enough on the truck: log anyway
         await pg.screenshot(path="s_log.png")
         # single item replace
         await pg.evaluate("go('inventory')"); await pg.wait_for_timeout(200); await pg.evaluate("S.items.forEach(i=>secState[i.loc]=true); render()")
         await pg.click('[data-item="I014"]'); await pg.wait_for_timeout(300)
         await pg.click('[data-sa="REPLACE"]'); await pg.wait_for_timeout(200)
         await pg.fill("#sQty", "4"); await pg.click("#sSave"); await pg.wait_for_timeout(300)
+        if await pg.locator('.ovw').count(): await pg.fill('#ovwN','test: count was off'); await pg.click('#ovwGo'); await pg.wait_for_timeout(300)  # Not enough on the truck: log anyway
         await pg.evaluate("go('restock')"); await pg.wait_for_timeout(200)
         await pg.screenshot(path="s_restock.png", full_page=True)
         await pg.evaluate("go('inventory')"); await pg.wait_for_timeout(200); await pg.evaluate("S.items.forEach(i=>secState[i.loc]=true); render()")

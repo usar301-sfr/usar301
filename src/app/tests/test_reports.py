@@ -8,12 +8,16 @@ async def main():
         await pg.goto("file://"+__import__('os').getcwd()+"/Index.html"); await pg.wait_for_timeout(800)
         await pg.click("#siManual"); await pg.fill("#siName", "Chris Savage"); await pg.fill("#siUnit", "Eng. 306"); await pg.click("#siGo"); await pg.wait_for_timeout(300)
         await pg.evaluate("go('admin')"); await pg.fill('#admPin','0000'); await pg.click('#admGo'); await pg.wait_for_timeout(300)  # prices need the admin PIN (demo 0000)
-        await pg.evaluate("""(async()=>{
+        async def answer_short():  # 'Not enough on the truck' warning: log it anyway, as a crew would when the count is off
+            if await pg.locator('.ovw').count(): await pg.fill('#ovwN','test: count was off'); await pg.click('#ovwGo'); await pg.wait_for_timeout(300)
+        task = asyncio.ensure_future(pg.evaluate("""(async()=>{
           await submit({action:'USED',lines:[{id:'I001',qty:12},{id:'I008',qty:2},{id:'I003',qty:3}],kind:'Incident',details:'461 Navona Dr – 11/19',incident:'2026-0268581',notes:''});
           await submit({action:'RETURNED',lines:[{id:'I001',qty:3}],kind:'Incident',details:'461 Navona Dr – 11/19',incident:'2026-0268581',notes:''});
           await submit({action:'USED',lines:[{id:'I003',qty:4}],kind:'Training',details:'Shoring drill 11/20',incident:'',notes:''});
           await submit({action:'RESTOCKED',lines:[{id:'I008',qty:2}],notes:''});
-        })()"""); await pg.wait_for_timeout(400)
+        })()"""))
+        while not task.done(): await answer_short(); await asyncio.sleep(0.2)
+        await task; await pg.wait_for_timeout(400)
         await pg.evaluate("go('reports')"); await pg.wait_for_timeout(400)
         await pg.screenshot(path="s_rep_range.png", full_page=True)
         print("range:", (await pg.inner_text("table.rp tr.tot")).replace("\n"," "))

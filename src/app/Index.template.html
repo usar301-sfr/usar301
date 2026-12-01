@@ -579,16 +579,16 @@ function overLines(entry){ if(entry.action!=='RETURNED'&&entry.action!=='RESTOCK
   return (entry.lines||[]).filter(l=>!l.piece).map(l=>{ const it=S.items.find(x=>x.id===l.id); if(!it) return null;
     const full=Number(it.full); if(it.full===''||it.full==null||!isFinite(full)) return null;
     const after=(Number(it.onHand)||0)+(Number(l.qty)||0); return after>full? {l,it,after,full,extra:after-full} : null; }).filter(Boolean); }
-function overWarn(entry, ov){ return new Promise(res=>{
-  const verb=entry.action==='RETURNED'?'return':'restock';
+/* Warning box with a required note: resolves to the note, or null for "Go back" */
+function noteWarn(head, intro, rows, label, ph, goText){ return new Promise(res=>{
   const d=document.createElement('div'); d.className='ovw-bg';
   d.innerHTML=`<div class="ovw" role="dialog" aria-modal="true">
-    <div class="ovw-h">⚠ More than a full load</div>
-    <p>This ${verb} puts more on the truck than it's supposed to carry:</p>
-    ${ov.map(o=>`<div class="ovw-r"><b>${esc(o.it.item)}</b><span>${o.after} on truck · full load ${o.full}</span><em>+${o.extra} extra</em></div>`).join('')}
-    <label class="f" for="ovwN">Where did the extra come from? <span style="color:var(--miss)">(required)</span></label>
-    <textarea id="ovwN" rows="3" placeholder="e.g. Mutual aid gear from Goose Creek, picked up another unit's straps, count was off…"></textarea>
-    <div class="ovw-b"><button class="btn" id="ovwBack">Go back</button><button class="btn dark" id="ovwGo" disabled>Log it with note</button></div></div>`;
+    <div class="ovw-h">⚠ ${head}</div>
+    <p>${intro}</p>
+    ${rows}
+    <label class="f" for="ovwN">${label} <span style="color:var(--miss)">(required)</span></label>
+    <textarea id="ovwN" rows="3" placeholder="${ph}"></textarea>
+    <div class="ovw-b"><button class="btn" id="ovwBack">Go back</button><button class="btn dark" id="ovwGo" disabled>${goText}</button></div></div>`;
   document.body.appendChild(d);
   const n=d.querySelector('#ovwN'), go=d.querySelector('#ovwGo'); setTimeout(()=>n.focus(),50);
   n.oninput=()=>{ go.disabled=!n.value.trim(); };
@@ -596,11 +596,28 @@ function overWarn(entry, ov){ return new Promise(res=>{
   d.querySelector('#ovwBack').onclick=()=>done(null);
   go.onclick=()=>{ const v=n.value.trim(); if(v) done(v); };
 }); }
+function overWarn(entry, ov){ const verb=entry.action==='RETURNED'?'return':'restock';
+  return noteWarn('More than a full load', `This ${verb} puts more on the truck than it's supposed to carry:`,
+    ov.map(o=>`<div class="ovw-r"><b>${esc(o.it.item)}</b><span>${o.after} on truck · full load ${o.full}</span><em>+${o.extra} extra</em></div>`).join(''),
+    'Where did the extra come from?', 'e.g. Mutual aid gear from Goose Creek, picked up another unit\'s straps, count was off…', 'Log it with note'); }
+/* Used / Issue / Needs replacing for more than the app shows on the truck (lines of the same item add up; kit pieces skipped) */
+function shortLines(entry){ if(entry.action!=='USED'&&entry.action!=='REPLACE') return [];
+  const by={}; (entry.lines||[]).filter(l=>!l.piece&&(Number(l.qty)||0)>0).forEach(l=>{ (by[l.id]=by[l.id]||[]).push(l); });
+  return Object.entries(by).map(([id,ls])=>{ const it=S.items.find(x=>x.id===id); if(!it) return null;
+    const have=Math.max(0,Number(it.onHand)||0), want=ls.reduce((a,l)=>a+(Number(l.qty)||0),0);
+    return want>have? {l:ls[0],it,have,want,short:want-have} : null; }).filter(Boolean); }
+function shortWarn(entry, sh){
+  return noteWarn('Not enough on the truck', 'The app shows less on the truck than you’re logging:',
+    sh.map(o=>`<div class="ovw-r"><b>${esc(o.it.item)}</b><span>logging ${o.want} · app shows ${o.have} on the truck</span><em>${o.short} not on hand</em></div>`).join(''),
+    'Why log it anyway?', 'e.g. Count was off – there were 3, borrowed 2 from Engine 306…', 'Log it anyway'); }
 async function submit(entry){
   if(!S.me){ signIn(()=>submit(entry)); return false; }
   const ov=overLines(entry);
   if(ov.length){ const why=await overWarn(entry, ov); if(!why) return false;
     ov.forEach(o=>{ o.l.note=(o.l.note||entry.notes||'')+((o.l.note||entry.notes)?' · ':'')+`OVER FULL LOAD +${o.extra} (${o.after}/${o.full}): ${why}`; }); }
+  const sh=shortLines(entry);
+  if(sh.length){ const why=await shortWarn(entry, sh); if(!why) return false;
+    sh.forEach(o=>{ o.l.note=`NOT ON HAND −${o.short} (had ${o.have}): ${why}`+((o.l.note||entry.notes)?' · '+(o.l.note||entry.notes):''); }); }
   entry.name=S.me.name; entry.unit=S.me.unit;
   setStatus('saving','Saving…');
   try{ const d = await api.logEntry(entry); S.items=d.items; S.log=d.log; S.rep.all=null; lastSync=new Date(); idle(); render(); return true; }
