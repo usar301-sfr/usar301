@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm');
 const src=fs.readFileSync(require('path').join(__dirname,'..','..','Code.gs'),'utf8');
 function sheet(rows){ return { rows,
   getDataRange(){ const s=this; return {getValues:()=>s.rows.map(r=>r.slice())}; },
-  getLastRow(){ return this.rows.length; },
+  getLastRow(){ return this.rows.length; }, getMaxColumns(){ return 26; }, insertColumnsAfter(){},  // like a real Sheet tab
   getRange(r,c,nr=1,nc=1){ const s=this; return {
     setValue(v){ s.rows[r-1][c-1]=v; },
     setValues(v){ v.forEach((row,i)=>{ s.rows[r-1+i]=s.rows[r-1+i]||[]; row.forEach((x,j)=>s.rows[r-1+i][c-1+j]=x); }); },

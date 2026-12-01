@@ -157,8 +157,16 @@ function readInventory_() {
   }));
 }
 
+/** Offline mode added a 13th Log column (Entry ID): make sure the tab has room for it, with its header. */
+function ensureLogCols_(sh) {
+  const have = sh.getMaxColumns();
+  if (have < LOG_HEADERS.length) sh.insertColumnsAfter(have, LOG_HEADERS.length - have);
+  const h = sh.getRange(1, LOG_HEADERS.length, 1, 1);
+  if (String(h.getValues()[0][0]) !== 'Entry ID') h.setValues([['Entry ID']]);
+}
 function readLog_(limit) {
   const sh = SpreadsheetApp.getActive().getSheetByName(LOG);
+  ensureLogCols_(sh);
   const last = sh.getLastRow();
   if (last < 2) return [];
   const n = Math.min(limit || 300, last - 1);
@@ -424,11 +432,11 @@ function logEntry(entry) {
     const inv = ss.getSheetByName(INV);
     const log = ss.getSheetByName(LOG);
     // Offline mode: a phone may resend an entry whose reply was lost – an Entry ID already in the Log is applied only once
+    ensureLogCols_(log);
     const uid = clean_(entry.uid, 64);
-    if (uid) {
-      const lastRow = log.getLastRow(), n = Math.min(1000, lastRow - 1);
+    if (uid) {   // look back 5,000 rows (a full check-off alone writes ~140)
+      const lastRow = log.getLastRow(), n = Math.min(5000, lastRow - 1);
       if (n > 0 && log.getRange(lastRow - n + 1, 13, n, 1).getValues().some(r => String(r[0]) === uid)) return getData();
-      if (String(log.getRange(1, 13, 1, 1).getValues()[0][0]) !== 'Entry ID') log.getRange(1, 13, 1, 1).setValues([['Entry ID']]);
     }
     const vals = inv.getDataRange().getValues();
     const rowById = {};

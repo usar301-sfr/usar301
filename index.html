@@ -380,7 +380,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1796157660";
+<script>window.USAR301_BUILD="1796158186";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -413,7 +413,8 @@ const API_URL = SANDBOX ? '' : String(window.USAR301_API || '').trim();
 const LIVE = GAS || !!API_URL;
 function gas(fn, ...args){
   if (GAS) return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
-  const ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(()=>ac.abort(), 25000) : 0;
+  // Timeout only once offline mode is on (server apiVersion ≥ 7) – before the Code.gs paste, calls behave exactly as before
+  const ac = window.AbortController && canQueue() && (fn==='logEntry'||fn==='getData') ? new AbortController() : null, tm = ac ? setTimeout(()=>ac.abort(), 25000) : 0;
   const net = m => Object.assign(new Error(m), {net:true});
   return fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}), signal: ac?ac.signal:undefined })
     .then(r => { if(!r.ok) throw (r.status>=500 ? net('Server error '+r.status) : new Error('Server error '+r.status)); return r.json().catch(()=>{ throw net('No reply'); }); },
@@ -427,19 +428,25 @@ const OB_KEY='usar301_outbox', OB_TOAST="📶 No signal – saved on this phone.
 const canQueue = () => LIVE && S.apiv >= 7;
 const newUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 function outbox(){ try{ const o=JSON.parse(localStorage.getItem(OB_KEY)||'[]'); return Array.isArray(o)? o : []; }catch(e){ return []; } }
-function saveOutbox(o){ try{ localStorage.setItem(OB_KEY, JSON.stringify(o)); }catch(e){} }
-function queueEntry(e){ const o=outbox(); o.push({uid:e.uid, entry:e, at:new Date().toISOString()}); saveOutbox(o); }
-/* Waiting entries re-applied on top of whatever Google last sent, oldest first; their Log rows are marked pending */
-function overlayPending(){ outbox().filter(o=>!o.err).forEach(o=>{ try{ applyEntry(S, o.entry, {pending:true, ts:o.at}); }catch(e){} }); }
+function saveOutbox(o){ try{ localStorage.setItem(OB_KEY, JSON.stringify(o)); return true; }catch(e){
+  try{ localStorage.removeItem('usar301_data_cache'); localStorage.setItem(OB_KEY, JSON.stringify(o)); return true; }catch(e2){ return false; } } }   // make room: the saved inventory copy can be rebuilt
+function queueEntry(e){ const o=outbox(); o.push({uid:e.uid, entry:e, at:new Date().toISOString()}); return saveOutbox(o); }
+/* Waiting entries re-applied on top of whatever Google last sent, oldest first; their Log rows are marked pending.
+   An entry whose Entry ID is already in Google's Log arrived (its reply was lost) – drop it instead of counting it twice. */
+function overlayPending(){
+  const have=new Set(S.log.filter(r=>r.uid&&!r.pending).map(r=>r.uid)), o=outbox();
+  if(o.some(x=>have.has(x.uid))) saveOutbox(o.filter(x=>!have.has(x.uid)));
+  outbox().filter(x=>!x.err).forEach(x=>{ try{ applyEntry(S, x.entry, {pending:true, ts:x.at}); }catch(e){} }); }
 let obBusy=false;
 async function flushOutbox(){
   if(obBusy || !canQueue() || !outbox().some(o=>!o.err)) { renderBanner(); return; }
-  obBusy=true; let changed=false;
+  obBusy=true; let changed=false, d=null;
   try{ for(const o of outbox()){ if(o.err) continue;
-      try{ await gas('logEntry', o.entry); saveOutbox(outbox().filter(x=>x.uid!==o.uid)); changed=true; }
+      try{ d = await gas('logEntry', o.entry); saveOutbox(outbox().filter(x=>x.uid!==o.uid)); changed=true; }
       catch(e){ if(isNetErr(e)) break; saveOutbox(outbox().map(x=>x.uid===o.uid? {...x, err:String(e.message||e)} : x)); changed=true; } } }
   finally{ obBusy=false; }
-  if(changed){ await refresh(true); render(); } else renderBanner();
+  if(d && d.items){ saveDataCache(d); S.items=d.items; S.log=d.log; S.apiv=d.apiVersion||S.apiv; lastSync=new Date(); overlayPending(); S.rep.all=null; idle(); }
+  if(changed && !busy()) render(); else renderBanner();     // someone typing a count keeps their place; the screen catches up later
 }
 function renderBanner(){
   let w=$('#obWrap'); const o=outbox(), wait=o.filter(x=>!x.err).length, bad=o.length-wait;
@@ -615,7 +622,8 @@ function setStatus(kind, text){ const el=$('#status'); el.className='pill '+kind
 let lastSync=null;
 const hhmm = d => d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 function idle(){ const t=lastSync? ' · '+hhmm(lastSync):''; LIVE ? setStatus('live','Live'+t) : setStatus('demo',(SANDBOX?'Sandbox':'Preview')+t); }
-function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',2600); }
+let obToastUntil=0;
+function toast(msg){ if(msg!==OB_TOAST && Date.now()<obToastUntil) return; if(msg===OB_TOAST) obToastUntil=Date.now()+2600; const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',2600); }
 
 let lastSig='';
 async function refresh(silent){
@@ -694,10 +702,11 @@ async function submit(entry){
     sh.forEach(o=>{ o.l.note=`NOT ON HAND −${o.short} (had ${o.have}): ${why}`+((o.l.note||entry.notes)?' · '+(o.l.note||entry.notes):''); }); }
   entry.name=S.me.name; entry.unit=S.me.unit;
   if(canQueue() && !entry.uid) entry.uid=newUid();
-  const keep=()=>{ queueEntry(entry); applyEntry(S, entry, {pending:true}); S.rep.all=null; setStatus('off','Offline'); render(); toast(OB_TOAST); return true; };
-  if(canQueue() && outbox().some(o=>!o.err)){ keep(); flushOutbox(); return true; }   // stay in order behind entries already waiting
+  const keep=()=>{ if(!queueEntry(entry)){ setStatus('off','Not saved'); toast('Not saved: this phone’s storage is full'); return false; }
+    applyEntry(S, entry, {pending:true}); S.rep.all=null; setStatus('off','Offline'); render(); toast(OB_TOAST); return true; };
+  if(canQueue() && outbox().some(o=>!o.err)){ const k=keep(); if(k) flushOutbox(); return k; }   // stay in order behind entries already waiting
   setStatus('saving','Saving…');
-  try{ const d = await api.logEntry(entry); S.items=d.items; S.log=d.log; overlayPending(); S.rep.all=null; lastSync=new Date(); if(LIVE) saveDataCache(d); idle(); render(); return true; }
+  try{ const d = await api.logEntry(entry); if(LIVE) saveDataCache(d); S.items=d.items; S.log=d.log; overlayPending(); S.rep.all=null; lastSync=new Date(); idle(); render(); return true; }
   catch(e){ if(canQueue() && isNetErr(e)) return keep();
     setStatus('off','Not saved'); toast('Not saved: '+(e.message||e)); return false; }
 }

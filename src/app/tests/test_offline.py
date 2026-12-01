@@ -33,6 +33,7 @@ class FakeGAS:
                            spec=s.get('spec',''), src=s.get('src',''), price=s.get('price'), notes=s.get('notes',''), kit=s.get('kit',[])) for i, s in enumerate(seed)]
         self.log, self.uids, self.api = [], set(), api
         self.offline = False; self.drop_reply_once = False; self.received = []; self.fail_ids = set()
+        self.getdata_offline = False; self.delay = 0; self.calls = []
     def data(self):
         return dict(items=copy.deepcopy(self.items), log=copy.deepcopy(self.log), crew=[], admins=['Chris Savage','Chad Lobo'], assign=[], ticketsOpen=0, apiVersion=self.api)
     def call(self, fn, args):
@@ -57,8 +58,10 @@ class FakeGAS:
         raise ValueError('Unknown function ' + fn)
     async def route(self, route):
         if self.offline: return await route.abort('internetdisconnected')
+        body = json.loads(route.request.post_data or '{}'); self.calls.append(body.get('fn'))
+        if self.getdata_offline and body.get('fn') == 'getData': return await route.abort('internetdisconnected')
+        if self.delay and body.get('fn') == 'logEntry': await asyncio.sleep(self.delay)
         try:
-            body = json.loads(route.request.post_data or '{}')
             res = {'result': self.call(body.get('fn'), body.get('args', []))}
         except ValueError as ex:
             res = {'error': str(ex)}
@@ -171,6 +174,59 @@ async def section_queue(b, base):
     check("api 6: list empty:", await pg.evaluate("JSON.parse(localStorage.getItem('usar301_outbox')||'[]').length"), 0)
     await ctx.close()
 
+async def section_fixes(b, base):
+    fake = FakeGAS()
+    ctx, pg = await open_app(b, base, fake); await signin(pg)
+    A = [x['id'] for x in fake.items if not x['kit'] and int(x['full']) >= 6][0]
+    oh = lambda: pg.evaluate(f"S.items.find(i=>i.id==='{A}').onHand")
+    fake_oh = lambda: next(x for x in fake.items if x['id'] == A)['onHand']
+    obn = lambda: pg.evaluate("JSON.parse(localStorage.getItem('usar301_outbox')||'[]').length")
+    # F1: reply lost, then a refresh gets Google's data (which already has it) before the resend → not counted twice on the phone
+    fake.drop_reply_once = True
+    await sub(pg, A, 1)
+    await pg.evaluate("refresh(true)"); await pg.wait_for_timeout(600)
+    check("F1 lost reply + refresh: phone matches Google:", await oh(), fake_oh())
+    check("F1 entry Google already has is dropped from the list:", await obn(), 0)
+    # F2: send works but loading data fails → use what the send returned (no stale waiting rows, saved copy updated)
+    fake.offline = True; await sub(pg, A, 1); fake.offline = False; fake.getdata_offline = True
+    await pg.click('#obSend'); await pg.wait_for_timeout(1500)
+    check("F2 sent:", await obn(), 0)
+    await pg.evaluate("go('log')"); await pg.wait_for_timeout(300)
+    check("F2 no stale waiting rows:", await pg.locator('.logrow.pend').count(), 0)
+    check("F2 saved copy has Google's count:", await pg.evaluate(f"JSON.parse(localStorage.getItem('usar301_data_cache')).items.find(i=>i.id==='{A}').onHand"), fake_oh())
+    fake.getdata_offline = False
+    # F3: Log Items with no signal → the 'saved on this phone' message is what the crew sees
+    fake.offline = True
+    await pg.evaluate("S.quick=null; go('quick')"); await pg.wait_for_timeout(300)
+    if await pg.locator('[data-kind="Training"][data-p="q"]').count():
+        await pg.click('[data-kind="Training"][data-p="q"]'); await pg.wait_for_timeout(100)
+        if await pg.locator('#qDet').count(): await pg.fill('#qDet', 'Off test')
+    await pg.fill(f'[data-qty="{A}"]', '1'); await pg.dispatch_event(f'[data-qty="{A}"]', 'input')
+    await pg.click('#qSave'); await pg.wait_for_timeout(400)
+    check("F3 Log Items toast says saved on this phone:", (await pg.evaluate("document.querySelector('#toast').textContent")).strip(), TOAST)
+    # F7: sending in the background while someone is typing a count keeps their place (no re-render)
+    await pg.evaluate("S.quick=null; go('quick')"); await pg.wait_for_timeout(300)
+    await pg.focus(f'[data-qty="{A}"]'); fake.offline = False
+    await pg.evaluate("flushOutbox()"); await pg.wait_for_timeout(1500)
+    check("F7 sent while typing:", await obn(), 0)
+    check("F7 cursor still in the box:", await pg.evaluate("document.activeElement && document.activeElement.dataset.qty"), A)
+    await pg.evaluate("document.activeElement.blur(); go('home')")
+    # F5: the phone can't store the entry (storage full) → honest Not saved, nothing pretended
+    await pg.evaluate("window.__si=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ if(k==='usar301_outbox') throw new Error('QuotaExceededError'); return window.__si.call(this,k,v); }; 0")
+    fake.offline = True; before = await oh()
+    check("F5 storage full: save not kept:", await sub(pg, A, 1), False)
+    check("F5 storage full: status Not saved:", 'Not saved' in await pg.inner_text('#status'), True)
+    check("F5 storage full: count unchanged:", await oh(), before)
+    await pg.evaluate("Storage.prototype.setItem=window.__si; 0"); fake.offline = False
+    await ctx.close()
+    # F4: before the Code.gs paste (apiVersion 6) a slow save still succeeds – no new timeout
+    fake6 = FakeGAS(api=6); fake6.delay = 27
+    ctx, pg = await open_app(b, base, fake6); await signin(pg)
+    await pg.evaluate(f"window.__r=undefined; submit({{action:'USED', lines:[{{id:'{A}', qty:1}}], kind:'Training', details:'Slow', incident:'', notes:''}}).then(v=>window.__r=v); 0")
+    await pg.wait_for_timeout(30000)
+    check("F4 api 6 slow save succeeds:", await pg.evaluate("window.__r"), True)
+    await ctx.close()
+
 async def sw_ready(pg):
     await pg.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.controller", timeout=15000)
 
@@ -204,6 +260,7 @@ async def main():
         if not ONLY or 'cache' in ONLY: await section_cache(b, base)
         if not ONLY or 'queue' in ONLY: await section_queue(b, base)
         if not ONLY or 'sw' in ONLY: await section_sw(b, base)
+        if not ONLY or 'fixes' in ONLY: await section_fixes(b, base)
         print("errors:", errs); await b.close()
     srv.shutdown()
 asyncio.run(main())
