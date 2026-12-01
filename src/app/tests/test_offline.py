@@ -171,12 +171,39 @@ async def section_queue(b, base):
     check("api 6: list empty:", await pg.evaluate("JSON.parse(localStorage.getItem('usar301_outbox')||'[]').length"), 0)
     await ctx.close()
 
+async def sw_ready(pg):
+    await pg.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.controller", timeout=15000)
+
+async def section_sw(b, base):
+    # live app: first visit online saves the app; then fully offline (no network at all) it still opens
+    fake = FakeGAS()
+    ctx, pg = await open_app(b, base, fake); await signin(pg)
+    await pg.reload(); await pg.wait_for_timeout(1500); await sw_ready(pg)
+    build = await pg.evaluate("window.USAR301_BUILD")
+    check("sw: saved copy is named for this build:", any(build in k for k in await pg.evaluate("caches.keys()")), True)
+    await ctx.set_offline(True); fake.offline = True        # no network at all – and Google unreachable too
+    await pg.reload(); await pg.wait_for_timeout(2000)
+    check("sw: offline cold open – app loads:", await pg.evaluate("typeof S!=='undefined' && S.items.length>0"), True)
+    check("sw: offline cold open – status Offline:", 'Offline' in await pg.inner_text('#status'), True)
+    await pg.goto(base + 'fog/?p=2-16,2-17&t=T-Shore'); await pg.wait_for_timeout(1500)
+    check("sw: FOG pictures open offline:", await pg.evaluate("[...document.images].map(i=>i.naturalWidth>0)"), [True, True])
+    await ctx.close()
+    # sandbox: same saved copy, works offline, never queues
+    ctx, pg = await open_app(b, base, FakeGAS(), 'sandbox/'); await signin(pg)
+    await pg.reload(); await pg.wait_for_timeout(1500); await sw_ready(pg)
+    await ctx.set_offline(True)
+    await pg.reload(); await pg.wait_for_timeout(1500)
+    check("sw: sandbox opens offline in practice mode:", await pg.evaluate("SANDBOX===true && S.items.length>0"), True)
+    check("sw: sandbox never queues:", await pg.evaluate("canQueue()"), False)
+    await ctx.close()
+
 async def main():
     srv = serve(); base = f"http://127.0.0.1:{srv.server_address[1]}/usar301/"
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
         if not ONLY or 'cache' in ONLY: await section_cache(b, base)
         if not ONLY or 'queue' in ONLY: await section_queue(b, base)
+        if not ONLY or 'sw' in ONLY: await section_sw(b, base)
         print("errors:", errs); await b.close()
     srv.shutdown()
 asyncio.run(main())

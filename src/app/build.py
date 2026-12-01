@@ -51,3 +51,9 @@ open('github/sandbox/manifest.webmanifest','w').write("""{
 # Live page: an old ?sandbox=1 link (QR sign, decks, bookmarks) forwards to sandbox/ before anything loads
 gh = gh.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<script>if(/[?&]sandbox/i.test(location.search)) location.replace(location.pathname.replace(/[^/]*$/,"")+"sandbox/");</script>', 1)
 open('github/index.html','w').write(gh)
+# Offline mode: one saved copy (service worker) for the live app, the sandbox and the FOG pages → github/sw.js (publish to the site root)
+import glob, json as _json
+_fog = sorted(os.path.basename(f) for f in glob.glob(os.path.join('..', '..', 'fog', '*.png')))
+_pre = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
+        'sandbox/', 'sandbox/index.html', 'sandbox/manifest.webmanifest', 'fog/', 'fog/index.html'] + ['fog/' + f for f in _fog]
+open('github/sw.js', 'w').write(open('sw.template.js').read().replace('__BUILD__', BUILD).replace('__PRECACHE__', _json.dumps(_pre)))

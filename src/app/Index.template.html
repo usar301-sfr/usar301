@@ -2127,6 +2127,9 @@ checkoff(){
 
 S.route = 'home';
 refresh().then(()=>{ if(!S.me) signIn(()=>render()); flushOutbox(); });
+// Offline mode: keep a saved copy of the app + FOG pages on the phone (GitHub Pages copy only – not the Apps Script page or a local file)
+if('serviceWorker' in navigator && !GAS && /^https?:$/.test(location.protocol)) window.addEventListener('load', ()=>{
+  navigator.serviceWorker.register(SANDBOX ? '../sw.js' : 'sw.js', {scope: SANDBOX ? '../' : './'}).catch(()=>{}); });
 window.addEventListener('online', ()=>flushOutbox());
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) flushOutbox(); });
 </script>
