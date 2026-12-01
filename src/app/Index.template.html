@@ -47,6 +47,8 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
 .navcard{cursor:pointer}
+.chip.chipwarn:not(.on){background:#fff4dd;border-color:#e8b04b;color:#7a4b00;font-weight:800}
+.stillneed{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:999px;background:#fff4dd;color:#7a4b00;font-weight:800;font-size:13px}
 .navcard h3{font-family:var(--head);font-size:21px;margin:0 0 4px;letter-spacing:.4px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
 .navcard p{margin:0 0 10px;color:var(--muted);font-size:13.5px}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--tbd-bg);color:#2d3642}
@@ -849,16 +851,17 @@ restock(){
   ${canCost()?'':'-->'}<button class="btn dark block" id="copyList">Copy shopping list</button>`;
 },
 log(){
-  const f=S.logf; const q=f.q.toLowerCase();
-  const list=S.log.filter(l=>(f.a==='All'||(f.a==='TRAINING'?l.kind==='Training':f.a==='INCIDENT'?l.kind==='Incident':l.action===f.a))&&(!q||(l.item+' '+l.incident+' '+(l.details||'')+' '+l.name+' '+l.unit+' '+l.notes+' '+(l.kind||'')).toLowerCase().includes(q)));
+  const f=S.logf; const q=f.q.toLowerCase(); const W=replWaiting();
+  const list=(f.a==='REPLACE'? W.rows.map(w=>w.l) : S.log).filter(l=>(f.a==='All'||f.a==='REPLACE'||(f.a==='TRAINING'?l.kind==='Training':f.a==='INCIDENT'?l.kind==='Incident':l.action===f.a))&&(!q||(l.item+' '+l.incident+' '+(l.details||'')+' '+l.name+' '+l.unit+' '+l.notes+' '+(l.kind||'')).toLowerCase().includes(q)));
   return `<h1>Activity Log</h1>
   <input class="search" id="lQ" placeholder="Search item, incident #, name, unit" value="${esc(f.q)}">
-  <div class="chips">${['All','USED','INCIDENT','TRAINING','RETURNED','REPLACE','RESTOCKED','COUNT','CHECK'].map(a=>`<button class="chip ${f.a===a?'on':''}" data-la="${a}">${a==='All'?'All':a==='TRAINING'?'Training':a==='INCIDENT'?'Incident':ACTION_LABEL[a]}</button>`).join('')}</div>
+  <div class="chips" style="flex-wrap:wrap;overflow:visible">${['All','REPLACE','RESTOCKED','USED','RETURNED','INCIDENT','TRAINING','COUNT','CHECK'].map(a=>`<button class="chip ${f.a===a?'on':''} ${a==='REPLACE'&&W.items?'chipwarn':''}" data-la="${a}">${a==='All'?'All':a==='TRAINING'?'Training':a==='INCIDENT'?'Incident':a==='REPLACE'?(W.items?`⚠ Needs replacing · ${W.items}`:'Needs replacing'):ACTION_LABEL[a]}</button>`).join('')}</div>
+  ${f.a==='REPLACE'?`<p class="sub" style="margin:2px 2px 10px">Still waiting to be replaced. Logging it as <b>Restocked</b> (or a Check-Off count back to the full load) clears it.</p>`:''}
   ${list.length? list.slice(0,300).map(l=>`<div class="logrow"><div class="row"><span class="a ${l.action}">${ACTION_LABEL[l.action]||l.action}</span>${l.kind==='Training'?'<span class="a TRAIN" style="margin-left:6px">Training</span>':l.kind==='Incident'?'<span class="a INC" style="margin-left:6px">Incident</span>':''}
      <span class="muted" style="margin-left:auto;font-size:12px">${esc(fmtTime(l.ts))}</span></div>
-     <div style="margin-top:6px"><b>${esc(l.qty)}</b> × ${esc(l.item)} <span class="muted">→ on hand ${esc(l.after)}</span></div>
+     <div style="margin-top:6px"><b>${esc(l.qty)}</b> × ${esc(l.item)} <span class="muted">→ on hand ${esc(l.after)}</span></div>${f.a==='REPLACE'&&W.rem.has(l)?(()=>{ const r=W.rem.get(l), n=Number(l.qty)||0; return `<div class="stillneed">⚠ ${r<n?`${r} of ${n}`:r} still needed</div>`; })():''}
      <div class="muted" style="font-size:12.5px;margin-top:3px">${esc(l.name)}${l.unit?' – '+esc(l.unit):''}${l.details?' · '+esc(l.details):''}${l.incident?' · #'+esc(l.incident):''}${l.notes?' · '+esc(l.notes):''}</div></div>`).join('')
-   : '<div class="empty">No entries yet.</div>'}`;
+   : f.a==='REPLACE'&&!q? '<div class="empty">✓ Nothing waiting – everything marked “Needs replacing” has been restocked.</div>' : '<div class="empty">No entries yet.</div>'}`;
 },
 checkoff(){
   const C = S.check || (S.check={counts:{}, notes:'', miles:'', tc:{}, sn:{}, started:localDT(new Date())}); C.sn=C.sn||{}; if(!C.started) C.started=localDT(new Date());
@@ -1405,6 +1408,19 @@ const kitBody=(kit,row,open,st,ak='sk')=>{ const gs=[]; kit.forEach((k,x)=>{ con
 const kitHead=i=>`<div class="kithead"><div><small>Kit contents</small><b>${esc(i.item)}</b></div><span class="kpc">${i.kit.length} items · ${i.kit.reduce((a,k)=>a+(+k.q||1),0)} pcs</span></div>`;
 const kgh = (arr,x) => { const g=arr[x].g||'', pg=x?(arr[x-1].g||''):''; return g!==pg ? `<span class="kgh">${g?'▸ '+esc(g):'Main kit'}</span>` : ''; };
 const kitSummary = i => i.kit.map(k=>(k.q>1?k.q+' ':'')+k.n).join(', ');
+/* Needs replacing that is still waiting: REPLACE entries not yet covered by a later RESTOCKED (oldest first),
+   and nothing waits once On Hand is back at the full load. Kit-piece lines are tracked by kitMissing instead. */
+function replWaiting(){
+  const qs={}, isPiece=l=>/^Kit piece:/.test(l.notes||'')||/ › /.test(l.item||'');
+  S.log.slice().reverse().forEach(l=>{ if(isPiece(l)) return; const q=Number(l.qty)||0; if(!q) return;
+    if(l.action==='REPLACE') (qs[l.id]=qs[l.id]||[]).push({l, rem:q});
+    if(l.action==='RESTOCKED'){ let left=q; (qs[l.id]||[]).forEach(w=>{ const t=Math.min(w.rem,left); w.rem-=t; left-=t; }); } });
+  const rem=new Map(); let items=0;
+  Object.entries(qs).forEach(([id,ws])=>{ const it=S.items.find(i=>i.id===id);
+    if(it && Number(it.full)>0 && Number(it.onHand)>=Number(it.full)) return;
+    const open=ws.filter(w=>w.rem>0); if(!open.length) return; items++; open.forEach(w=>rem.set(w.l,w.rem)); });
+  return { rem, items, rows:[...rem.keys()].map(l=>({l})).sort((a,b)=>new Date(b.l.ts)-new Date(a.l.ts)) };
+}
 /* who currently has kits out, from the log (Issued to / Returned by in notes) */
 function kitHolders(id){
   const m={}; S.log.filter(l=>l.id===id).slice().reverse().forEach(l=>{
