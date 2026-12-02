@@ -186,6 +186,11 @@ function packLumber(pieces, opts, mode){
     if(!best || (noPrice?0:cost)<(best.noPrice?0:best.cost)-0.001 || (Math.abs(cost-best.cost)<0.001 && plan.length<best.plan.length)) best={plan,cost,noPrice}; });
   return best;
 }
+// board plan for the screen: same stock + same cuts → one card "N × 16' 4×4"; repeated cuts counted ("7 × Crib piece 24\"")
+function boardGroups(plan){ const out=[]; plan.forEach((b,i)=>{ const m={}; b.cuts.forEach(c=>{ const k=c.label+'\u0001'+c.len; m[k]=(m[k]||0)+1; });
+    const cuts=Object.entries(m).map(([k,q])=>{ const [l,len]=k.split('\u0001'); return [l,Number(len),q]; }), key=b.st.len+'|'+JSON.stringify(cuts), last=out[out.length-1];
+    if(last&&last.key===key) last.n++; else out.push({key, len:b.st.len, cuts, n:1, from:i+1, scrap:Math.max(0,b.st.len-(b.cuts.reduce((s,c)=>s+c.len,0)+KERF*(b.cuts.length-1)))}); });
+  return out; }
 // whole build for p.n shores
 function sbCompute(def, p){
   const one=def.build(p), n=p.n||1, warn=[...one.warn];
@@ -286,8 +291,8 @@ function openShoreBuilder(){
       <h3 style="margin:16px 0 6px">Cut list${st.v.n>1?` (${st.v.n} ${def.g==='Rakers'?'rakers':'shores'})`:''}</h3>
       <div class="card" style="padding:4px 10px"><table class="rp"><tr><th>Piece</th><th>Size</th><th>Length</th><th>Qty</th></tr>
         ${cutRows.map(x=>`<tr><td>${esc(x.label)}${x.est?' <span class="muted" style="font-size:11px">(cut to fit)</span>':''}${x.tote?` <span class="muted" style="font-size:11px">(${x.tote} pre-cut from Entry tote)</span>`:''}</td><td>${x.size.replace('x','×')}</td><td><b>${fmtL(x.len)}</b></td><td>${x.q}</td></tr>`).join('')}</table></div>
-      ${R.lumber.filter(g=>g.plan).map(g=>`<div class="muted" style="font-weight:800;margin:12px 2px 4px">${g.size.replace('x','×')} boards: ${g.plan.length}</div>${g.plan.map((b,i)=>{ const used=b.cuts.reduce((s,c)=>s+c.len,0)+KERF*(b.cuts.length-1);
-        return `<div class="board"><b>${b.st.len/12}' ${g.size.replace('x','×')}</b> <span class="muted">#${i+1}</span><div>${b.cuts.map(c=>`${esc(c.label)} ${fmtL(c.len)}`).join(' + ')}</div><div class="muted" style="font-size:12px">scrap ${fmtL(Math.max(0,b.st.len-used))}</div></div>`; }).join('')}`).join('')}
+      ${R.lumber.filter(g=>g.plan).map(g=>`<div class="muted" style="font-weight:800;margin:12px 2px 4px">${g.size.replace('x','×')} boards: ${g.plan.length}</div>${boardGroups(g.plan).map(x=>{ const cuts=x.cuts.map(([l,len,q])=>`${q>1?`<b>${q} ×</b> `:''}${esc(l)} ${fmtL(len)}`).join(' + ');
+        return `<div class="board"><b>${x.n} × ${x.len/12}' ${g.size.replace('x','×')}</b> <span class="muted">${x.n>1?`boards #${x.from}–${x.from+x.n-1}`:`board #${x.from}`}</span><div>${x.n>1?'Cut each into: ':''}${cuts}</div><div class="muted" style="font-size:12px">scrap ${fmtL(x.scrap)}${x.n>1?' each':''}</div></div>`; }).join('')}`).join('')}
       ${R.from.length?`<div class="muted" style="font-weight:800;margin:12px 2px 4px">From the truck (Shoring Cache, Entry tote, pickets)</div><div class="card" style="padding:8px 12px">${R.from.map(f=>`<div>${f.q} × ${esc(f.label)}</div>`).join('')}</div>`:''}
       ${R.sheets?`<div class="muted" style="font-weight:800;margin:12px 2px 4px">Plywood: ${R.sheets} sheet${R.sheets>1?'s':''} (¾" 4×8)</div><div class="card" style="padding:8px 12px">${R.ply.map(x=>`<div>${x.q} × ${esc(x.label)}</div>`).join('')}</div>`:''}
       ${Object.keys(R.nails).length?`<div class="muted" style="font-weight:800;margin:12px 2px 4px">Nails (logged – adjust if you used more or less)</div><div class="card" style="padding:8px 12px">${Object.entries(R.nails).map(([k,q])=>{ const nb=nailBox(k), v=st.nails[k]??q;
