@@ -381,11 +381,11 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 __GH_HEAD__<script>
 const SEED = __SEED__;
 const CREW_SEED = __CREW__;
-const ACTION_LABEL = {USED:'Used', RETURNED:'Returned', REPLACE:'Needs replacing', RESTOCKED:'Restocked', COUNT:'Check-off count', CHECK:'Truck check', TRANSFER:'Moved', ADMIN:'Admin change', CLOSED:'Closed out', REOPENED:'Reopened'};
+const ACTION_LABEL = {USED:'Used', RETURNED:'Returned', REPLACE:'Damaged / OOS', RESTOCKED:'Restocked', COUNT:'Check-off count', CHECK:'Truck check', TRANSFER:'Moved', ADMIN:'Admin change', CLOSED:'Closed out', REOPENED:'Reopened'};
 const ACTION_HELP = {
   USED:'Used on a call or training. Takes it off the On Hand count.',
   RETURNED:'Came back to the truck (from a call or another agency). Adds it back.',
-  REPLACE:'Damaged, used up or pulled from service. Takes it off and puts it on the Restock List.',
+  REPLACE:'Damaged or out of service (OOS). Takes it off and puts it on the Restock List. Describe what’s wrong – required.',
   RESTOCKED:'New stock put on the truck. Adds it to On Hand.'
 };
 const SIGN = {USED:-1, RETURNED:1, REPLACE:-1, RESTOCKED:1, TRANSFER:0, CLOSED:0, REOPENED:0};
@@ -865,7 +865,7 @@ home(){
   <h2 class="hh">Truck</h2>
   <div class="card navcard sbcard" id="ovShore"><h3>🔨 Shore Builder</h3><p>Pick the shore, punch in the height, and get the cut list and board plan. Logs all the lumber, wedges, gussets and nails at once.</p><span class="tag">Open</span></div>
   <div class="card navcard" data-go="inventory"><h3>Logistics</h3><p>Everything on USAR 301 by location, with Full Load, On Hand and status.</p><span class="tag">View</span></div>
-  <div class="card navcard" data-go="quick"><h3>Log Used / Returned</h3><p>After a call or training: log what was used, what came back, and what needs replacing.</p><span class="tag">Open</span></div>
+  <div class="card navcard" data-go="quick"><h3>Log Used / Returned</h3><p>After a call or training: log what was used, what came back, and what’s damaged or out of service.</p><span class="tag">Open</span></div>
   <div class="card navcard" data-go="checkoff"><h3>Check-Off ${(()=>{ const due=[...new Set(S.items.map(i=>i.loc))].filter(locDue), my=due.filter(l=>isMine(asgFor(l)));
     return due.length?`<span class="tag accent">${due.length} due${my.length?` · ${my.length} yours`:''}</span>`:''; })()}</h3><p>Truck check (mileage, fluids, engine, radios, lights, sirens, lift gate, tires), then walk the truck section by section. ${lastTruck()?'Last check: '+esc(fmtTime(lastTruck().ts))+' by '+esc(lastTruck().name)+(lastMiles()!=null?' · '+lastMiles().toLocaleString('en-US')+' mi':'')+'.':lc?'Last count: '+esc(fmtTime(lc.ts))+' by '+esc(lc.name)+'.':'No check-off logged yet.'}</p><span class="tag">Start</span></div>
   <h2 class="hh">Weather</h2>
@@ -914,11 +914,11 @@ quick(){
   <button class="btn block sbbtn" id="qShore">🔨 Build a shore – log all the lumber, wedges &amp; gussets at once</button>
   <div class="card">
     <label class="f" style="margin-top:0">What happened?</label>
-    <div class="seg">${['USED','RETURNED','REPLACE','RESTOCKED'].map(a=>`<button data-act="${a}" class="${Q.action===a?'on':''}">${a==='REPLACE'?'Needs replacing':ACTION_LABEL[a]}</button>`).join('')}</div>
+    <div class="seg">${['USED','RETURNED','REPLACE','RESTOCKED'].map(a=>`<button data-act="${a}" class="${Q.action===a?'on':''}">${ACTION_LABEL[a]}</button>`).join('')}</div>
     <p class="sub" style="margin:8px 0 0">${ACTION_HELP[Q.action]}</p>
     ${NEEDS_KIND(Q.action) && ctxReady() && !S.ctxEdit ? `<label class="f">Logging for</label>`+ctxSummary('q') : kindBlock(Q, 'q')}
-    <label class="f">Notes (optional)</label>
-    <input class="in" id="qNotes" placeholder="${Q.action==='REPLACE'?'What happened to it?':'Anything else worth noting'}" value="${esc(Q.notes)}">
+    <label class="f">${Q.action==='REPLACE'?'What’s wrong with it '+'<span style="color:var(--miss)">(required)</span>':'Notes (optional)'}</label>
+    <input class="in" id="qNotes" placeholder="${Q.action==='REPLACE'?'What’s damaged or why it’s out of service (required)':'Anything else worth noting'}" value="${esc(Q.notes)}">
   </div>
   <h2>Pick items and quantities</h2>
   <input class="search" id="qQ" placeholder="Search items" value="${esc(Q.q)}">
@@ -956,13 +956,13 @@ log(){
   const list=(f.a==='REPLACE'? W.rows.map(w=>w.l) : S.log).filter(l=>(f.a==='All'||f.a==='REPLACE'||(f.a==='TRAINING'?l.kind==='Training':f.a==='INCIDENT'?l.kind==='Incident':l.action===f.a))&&(!q||(l.item+' '+l.incident+' '+(l.details||'')+' '+l.name+' '+l.unit+' '+l.notes+' '+(l.kind||'')).toLowerCase().includes(q)));
   return `<h1>Activity Log</h1>
   <input class="search" id="lQ" placeholder="Search item, incident #, name, unit" value="${esc(f.q)}">
-  <div class="chips" style="flex-wrap:wrap;overflow:visible">${['All','REPLACE','RESTOCKED','USED','RETURNED','INCIDENT','TRAINING','COUNT','CHECK'].map(a=>`<button class="chip ${f.a===a?'on':''} ${a==='REPLACE'&&W.items?'chipwarn':''}" data-la="${a}">${a==='All'?'All':a==='TRAINING'?'Training':a==='INCIDENT'?'Incident':a==='REPLACE'?(W.items?`⚠ Needs replacing · ${W.items}`:'Needs replacing'):ACTION_LABEL[a]}</button>`).join('')}</div>
+  <div class="chips" style="flex-wrap:wrap;overflow:visible">${['All','REPLACE','RESTOCKED','USED','RETURNED','INCIDENT','TRAINING','COUNT','CHECK'].map(a=>`<button class="chip ${f.a===a?'on':''} ${a==='REPLACE'&&W.items?'chipwarn':''}" data-la="${a}">${a==='All'?'All':a==='TRAINING'?'Training':a==='INCIDENT'?'Incident':a==='REPLACE'?(W.items?`⚠ Damaged / OOS · ${W.items}`:'Damaged / OOS'):ACTION_LABEL[a]}</button>`).join('')}</div>
   ${f.a==='REPLACE'?`<p class="sub" style="margin:2px 2px 10px">Still waiting to be replaced. Logging it as <b>Restocked</b> (or a Check-Off count back to the full load) clears it.</p>`:''}
   ${list.length? list.slice(0,300).map(l=>`<div class="logrow ${l.pending?'pend':''}"><div class="row"><span class="a ${l.action}">${ACTION_LABEL[l.action]||l.action}</span>${l.pending?'<span class="a PEND" style="margin-left:6px">⏳ Waiting to send</span>':''}${l.kind==='Training'?'<span class="a TRAIN" style="margin-left:6px">Training</span>':l.kind==='Incident'?'<span class="a INC" style="margin-left:6px">Incident</span>':''}
      <span class="muted" style="margin-left:auto;font-size:12px">${esc(fmtTime(l.ts))}</span></div>
      <div style="margin-top:6px"><b>${esc(l.qty)}</b> × ${esc(l.item)} <span class="muted">→ on hand ${esc(l.after)}</span></div>${f.a==='REPLACE'&&W.rem.has(l)?(()=>{ const r=W.rem.get(l), n=Number(l.qty)||0; return `<div class="stillneed">⚠ ${r<n?`${r} of ${n}`:r} still needed</div>`; })():''}
      <div class="muted" style="font-size:12.5px;margin-top:3px">${esc(l.name)}${l.unit?' – '+esc(l.unit):''}${l.details?' · '+esc(l.details):''}${l.incident?' · #'+esc(l.incident):''}${l.notes?' · '+esc(l.notes):''}</div></div>`).join('')
-   : f.a==='REPLACE'&&!q? '<div class="empty">✓ Nothing waiting – everything marked “Needs replacing” has been restocked.</div>' : '<div class="empty">No entries yet.</div>'}`;
+   : f.a==='REPLACE'&&!q? '<div class="empty">✓ Nothing waiting – everything marked “Damaged / OOS” has been restocked.</div>' : '<div class="empty">No entries yet.</div>'}`;
 },
 checkoff(){
   const C = S.check || (S.check={counts:{}, notes:'', miles:'', tc:{}, sn:{}, started:localDT(new Date())}); C.sn=C.sn||{}; if(!C.started) C.started=localDT(new Date());
@@ -1210,7 +1210,7 @@ reports(){
     ${consumed.map(a=>`<tr><td>${a.color?`<b class="cword">${esc(a.color)}</b> `:''}${esc(a.item)}<div class="muted" style="font-size:11px">${esc(a.loc)}</div></td><td>${a.USED||''}</td><td>${a.RETURNED||''}</td><td class="hide-sm">${a.REPLACE||''}</td>
       <td><b>${a.net}</b> <span class="muted" style="font-size:11px">${esc(a.unit)}</span>${a.part?`<div class="muted" style="font-size:10.5px">charged ${(Math.max(0,a.net-a.save)).toFixed(2)}</div>`:''}</td><td class="hide-sm">${a.price!=null&&a.price!==''?money(a.price):'—'}</td><td>${a.cost!=null?money(a.cost):'<span class="muted">—</span>'}</td></tr>`).join('')}
     <tr class="tot"><td>Total before tax</td><td></td><td></td><td class="hide-sm"></td><td></td><td class="hide-sm"></td><td>${money(tot)}</td></tr></table>
-    <div class="muted" style="font-size:12px;padding:6px 2px">With 7% sales tax: <b>${money(tot*1.07)}</b>${unpriced?` · ${unpriced} item${unpriced>1?'s':''} without a price on file`:''}. Net = Used + Needs replacing − Returned.</div></div>`
+    <div class="muted" style="font-size:12px;padding:6px 2px">With 7% sales tax: <b>${money(tot*1.07)}</b>${unpriced?` · ${unpriced} item${unpriced>1?'s':''} without a price on file`:''}. Net = Used + Damaged / OOS − Returned.</div></div>`
     : '<div class="empty">Nothing used in this period.</div>';
   const evList = R.mode==='range' && evIn.length ? `<h2>Incidents &amp; trainings</h2>`+evIn.map(e=>{ const c=repCost(rows.filter(l=>repKey(l)===e.key),pmap);
      return `<div class="logrow" data-rhev="${esc(e.key)}" data-rhk="${e.kind}" style="cursor:pointer"><div class="row"><span class="a ${e.kind==='Training'?'TRAIN':'INC'}">${e.kind}</span><span class="muted" style="margin-left:auto;font-size:12px">${esc(fmtTime(e.first).split(' ')[0])}</span></div>
@@ -1311,7 +1311,7 @@ share(){
 },
 help(){
   return `<h1>How to use</h1>
-  <div class="card"><b>After a call or training</b><p class="sub" style="margin:6px 0 0">Menu ▸ <b>Log Used / Returned</b>. Pick what happened (Used, Returned, Needs replacing, Restocked), enter the incident #, set quantities, Save. On Hand updates for everyone.</p></div>
+  <div class="card"><b>After a call or training</b><p class="sub" style="margin:6px 0 0">Menu ▸ <b>Log Used / Returned</b>. Pick what happened (Used, Returned, Damaged / OOS, Restocked), enter the incident #, set quantities, Save. On Hand updates for everyone.</p></div>
   <div class="card"><b>Single item</b><p class="sub" style="margin:6px 0 0">In <b>Logistics</b>, tap any item to log it by itself or see its details.</p></div>
   <div class="card"><b>Check-off</b><p class="sub" style="margin:6px 0 0">Walk the truck, enter counts, Submit. The counts become the new On Hand and show in the Activity Log.</p></div>
   <div class="card"><b>Restocking</b><p class="sub" style="margin:6px 0 0">The <b>Restock List</b> shows everything below full load, grouped by vendor with estimated cost. Tap <b>Restocked</b> when it's back on the truck.</p></div>
@@ -1407,7 +1407,7 @@ function tlText(l){ const n=l.notes||'', q=l.qty, it=itemName(l);
   else if(l.action==='RETURNED') s= r? `checked in ${q} × ${esc(it)} from <b>${esc(hLabel(r[1].trim()))}</b>` : pc? `put back ${q} × ${esc(it)}` : `returned ${q} × ${esc(it)}`;
   else if(l.action==='TRANSFER'&&tr&&tr[2].trim()===BACK_ON_TRUCK) s=`record fixed: ${q} × ${esc(it)} off <b>${esc(hLabel(tr[1].trim()))}</b>’s list – already back on the truck`;
   else if(l.action==='TRANSFER') s= tr? `moved ${q} × ${esc(it)} from ${esc(hLabel(tr[1].trim()))} → <b>${esc(hLabel(tr[2].trim()))}</b>` : `moved ${q} × ${esc(it)}`;
-  else if(l.action==='REPLACE') s=`marked ${q} × ${esc(it)} as needs replacing`;
+  else if(l.action==='REPLACE') s=`marked ${q} × ${esc(it)} damaged / out of service`;
   else if(l.action==='RESTOCKED') s=`restocked ${q} × ${esc(it)}`;
   else s=`${esc(ACTION_LABEL[l.action]||l.action)} ${q} × ${esc(it)}`;
   return s+(rest?`<div class="muted" style="font-size:12.5px">${esc(rest)}</div>`:''); }
@@ -1795,7 +1795,7 @@ function itemSheet(id, opt){
     ${(()=>{ const kh=kitHolders(i.id); return kh.length?`<p class="sub" style="margin-top:8px">Out with: <b>${esc(kh.map(([n,q])=>hLabel(n)+(q>1?' ('+q+')':'')).join(', '))}</b></p>`:''; })()}
     <label class="f">Log</label>
     ${kit?`<div class="muted" style="font-size:12.5px;font-weight:700;margin:-2px 0 6px">Whole kit</div>`:''}
-    <div class="seg">${['USED','RETURNED','REPLACE','RESTOCKED'].map(a=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${kit&&a==='USED'?'Issue':kit&&a==='RETURNED'?'Check in':a==='REPLACE'?'Replace':ACTION_LABEL[a]}</button>`).join('')}</div>
+    <div class="seg">${['USED','RETURNED','REPLACE','RESTOCKED'].map(a=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${kit&&a==='USED'?'Issue':kit&&a==='RETURNED'?'Check in':ACTION_LABEL[a]}</button>`).join('')}</div>
     ${kit&&S.apiv>=2?`<div class="muted" style="font-size:12.5px;font-weight:700;margin:12px 0 6px">Just some pieces</div>
     <div class="seg">${[['PUSE','Pull pieces from kit'],['PRET','Put pieces back']].map(([a,l])=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${l}</button>`).join('')}</div>`:''}
     ${kit&&st.action==='USED'?(()=>{ const avail=i.onHand??0;
@@ -1805,7 +1805,7 @@ function itemSheet(id, opt){
       <div class="sqchips">${[...new Set([...activeSquads(),...SQUAD_PRESETS])].map(s=>`<button type="button" class="chip sm" data-isq="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       ${holderList()}
       ${iss.length<avail?`<button class="btn block" id="issAdd" style="margin-top:2px">+ Add another member</button>`:`<p class="muted" style="font-size:12px">All ${avail} on the truck are listed.</p>`}
-      <label class="f">Notes (optional)</label><input class="in" id="sNote" value="${esc(note)}">
+      <label class="f">${st.action==='REPLACE'?'What’s wrong with it <span style="color:var(--miss)">(required)</span>':'Notes (optional)'}</label><input class="in" id="sNote" value="${esc(note)}" placeholder="${st.action==='REPLACE'?'What’s damaged or why it’s out of service':''}">
       <div style="height:12px"></div><button class="btn primary block" id="issSave" ${avail?'':'disabled'}>${avail?`Issue ${iss.filter(x=>x.trim()).length||''} ${esc(i.item.toLowerCase())}${iss.filter(x=>x.trim()).length>1?'s':''}`:'None on the truck to issue'}</button>`; })()
     : kit&&st.action==='RETURNED'?(()=>{ const kh=kitHolders(i.id);
       return `<label class="f">Check in</label>
@@ -1827,7 +1827,7 @@ function itemSheet(id, opt){
       <div class="kitlist" style="margin-top:0">${kitBody(list,(k)=>{ const x=i.kit.indexOf(k), v=pq[k.n]||0, m=max(k);
         return `<div class="kr pcrow ${v?'on':''}"><span class="nm" style="flex:1">${esc(k.n)}<span class="pcav">${use?`${m} available in kit`:`${m} out`}</span></span>
           <div class="stepper"><button data-pm="${x}" ${v?'':'disabled'}>−</button><input data-pv="${x}" inputmode="numeric" value="${v}"><button data-pp="${x}" ${v<m?'':'disabled'}>+</button></div></div>`; },pOpen,k=>pq[k.n]?'ok':undefined,'psk')}</div>
-      <label class="f">Notes (optional)</label><input class="in" id="sNote" value="${esc(note)}">
+      <label class="f">${st.action==='REPLACE'?'What’s wrong with it <span style="color:var(--miss)">(required)</span>':'Notes (optional)'}</label><input class="in" id="sNote" value="${esc(note)}" placeholder="${st.action==='REPLACE'?'What’s damaged or why it’s out of service':''}">
       <div style="height:12px"></div><button class="btn primary block" id="pSave" ${tot?'':'disabled'}>${tot?`${use?'Log':'Put back'} ${tot} piece${tot>1?'s':''}${use?' pulled from kit':' into kit'}`:'Pick at least one piece'}</button>`; })()
     : !kit&&st.action==='RETURNED'&&kitHolders(i.id).length&&!plain?`<label class="f">Check in from</label>
       ${kitHolders(i.id).map(([h,q])=>{ const v=Math.min(rq[h]??q,q); return `<div class="holdcard"><div class="row"><b style="flex:1">${isSquad(h)?'<span class="sqtag">Squad</span>'+esc(hName(h)):esc(h)} <span class="muted" style="font-weight:600">has ${q}</span></b>
@@ -1838,7 +1838,7 @@ function itemSheet(id, opt){
       <div class="stepper" style="margin-left:auto"><button id="sDec">−</button><input id="sQty" inputmode="numeric" value="${qty}"><button id="sInc">+</button></div></div>
     ${kit?`<label class="f">${st.action==='RESTOCKED'?'Pieces replaced':'Pieces missing or damaged'} (tap any)</label><div>${i.kit.map((k,x)=>`<button class="pchip ${missing.has(k.n)?'on':''}" data-pc="${x}">${esc(k.n)}</button>`).join('')}</div>`:''}
     ${!kit&&st.action==='USED'&&S.apiv>=2?`<label class="f">Issued to <span class="muted" style="text-transform:none;font-weight:500">– optional: who has it, so it comes back</span></label>${holderField('id="sWho"', who)}${holderList()}`:''}
-    <label class="f">Notes (optional)</label><input class="in" id="sNote" value="${esc(note)}">
+    <label class="f">${st.action==='REPLACE'?'What’s wrong with it <span style="color:var(--miss)">(required)</span>':'Notes (optional)'}</label><input class="in" id="sNote" value="${esc(note)}" placeholder="${st.action==='REPLACE'?'What’s damaged or why it’s out of service':''}">
     <div style="height:12px"></div><button class="btn primary block" id="sSave">${!kit&&st.action==='USED'&&normHolder(who)?`Issue to ${esc(hLabel(normHolder(who)))}`:`Save as ${ACTION_LABEL[st.action]}`}</button>`}
     ${hist.length?`<label class="f">Recent</label>`+hist.map(l=>`<div class="muted" style="font-size:12.5px;padding:3px 0">${esc(fmtTime(l.ts))} · ${ACTION_LABEL[l.action]} ${esc(l.qty)}${pieceOf(l)?' '+esc(pieceOf(l)):''} · ${esc(l.name)}</div>`).join(''):''}`, ()=>{
       const keep=()=>{ if($('#sQty')) qty=Number($('#sQty').value)||1; if($('#sNote')) note=$('#sNote').value; if($('#sWho')) who=$('#sWho').value; document.querySelectorAll('[data-iss]').forEach(x=>iss[+x.dataset.iss]=x.value); };
@@ -1923,6 +1923,7 @@ function itemSheet(id, opt){
       $('#sDec').onclick=()=>{ $('#sQty').value=Math.max(0,(Number($('#sQty').value)||0)-1); };
       $('#sInc').onclick=()=>{ $('#sQty').value=(Number($('#sQty').value)||0)+1; };
       $('#sSave').onclick=async()=>{ const q=Number($('#sQty').value)||0; if(!q){ toast('Enter a quantity'); return; }
+        if(st.action==='REPLACE' && !$('#sNote').value.trim()){ toast('Describe what’s damaged or why it’s out of service – required for Damaged / OOS'); $('#sNote').classList.add('bad'); $('#sNote').focus(); return; }
         if(st.action==='RETURNED' && !kit && kitHolders(i.id).length && q>plainRoom(i)){ toast(`Only ${plainRoom(i)} ${i.item} went out without being issued – check the rest in from who has it.`); return; }
         if(NEEDS_KIND(st.action) && !ctxReady()){
           closeSheet(); if(S.route!=='inventory') go('inventory');
@@ -2044,6 +2045,7 @@ quick(){
       if(f===''){ const room=plainRoom(it); if(l.qty>room){ toast(`Only ${room} ${it.item} went out without being issued – pick who brought back the rest.`); return; } }
       else { const hq=Object.fromEntries(kitHolders(l.id))[f]||0; if(l.qty>hq){ toast(`${hLabel(f)} only has ${hq} ${it.item}.`); return; } l.note='Returned by: '+f; } }
     if(kindError(Q,'q')) return;
+    if(a==='REPLACE' && !Q.notes.trim()){ toast('Describe what’s damaged or why it’s out of service – required for Damaged / OOS'); const qn=$('#qNotes'); if(qn){ qn.classList.add('bad'); qn.focus(); } return; }
     const nk=NEEDS_KIND(a);
     const ok=await submit({action:a, lines, incident:nk&&Q.kind==='Incident'?Q.incident.trim():'', details:nk?Q.details.trim():'', notes:Q.notes.trim(), kind:nk?Q.kind:''});
     if(ok){ S.quick=null; toast(`Saved ${n} item${n>1?'s':''} as ${ACTION_LABEL[a]}`); go('log'); }
