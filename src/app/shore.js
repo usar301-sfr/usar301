@@ -225,7 +225,10 @@ function sbCompute(def, p){
   const nails={'8d':0,'16d':0,'16d duplex':0,'8d duplex':0}; Object.entries(one.nails||{}).forEach(([k,q])=>nails[k]=q*n);
   nails['16d duplex']=Object.values(one.wedges||{}).reduce((a,q)=>a+q,0)*n*2;   // keeper nails at wedges (FOG p. 2-14), 2 per set – edit to suit
   // Nails are not priced per nail (decided 12/1/2026): they're counted from the open box and the whole box is replaced when used up.
-  const hw=(one.hw||[]).map(([l,q])=>[l,q*n]);
+  // Pickets: the FOG sets the size (1" × 36"), so they come off the truck's "Pickets" item by count
+  let hw=(one.hw||[]).map(([l,q])=>[l,q*n]); const pkI=S.items.find(i=>/^pickets?$/i.test(String(i.item).trim()));
+  if(pkI){ const pk=hw.filter(([l])=>/^1" × 36" picket/.test(l)).reduce((a,[,q])=>a+q,0);
+    if(pk>0){ from.push({src:'item', id:pkI.id, q:pk, label:'Pickets (1" × 36")'}); hw=hw.filter(([l])=>!/^1" × 36" picket/.test(l)); } }
   return {def,p,one,parts,lumber,ply,sheets,area,from,nails,hw,warn:[...new Set(warn)],wholeCost,lenCost,missingPrice,stock};
 }
 // log lines for a computed build
@@ -285,7 +288,7 @@ function openShoreBuilder(){
         ${cutRows.map(x=>`<tr><td>${esc(x.label)}${x.est?' <span class="muted" style="font-size:11px">(cut to fit)</span>':''}${x.tote?` <span class="muted" style="font-size:11px">(${x.tote} pre-cut from Entry tote)</span>`:''}</td><td>${x.size.replace('x','×')}</td><td><b>${fmtL(x.len)}</b></td><td>${x.q}</td></tr>`).join('')}</table></div>
       ${R.lumber.filter(g=>g.plan).map(g=>`<div class="muted" style="font-weight:800;margin:12px 2px 4px">${g.size.replace('x','×')} boards: ${g.plan.length}</div>${g.plan.map((b,i)=>{ const used=b.cuts.reduce((s,c)=>s+c.len,0)+KERF*(b.cuts.length-1);
         return `<div class="board"><b>${b.st.len/12}' ${g.size.replace('x','×')}</b> <span class="muted">#${i+1}</span><div>${b.cuts.map(c=>`${esc(c.label)} ${fmtL(c.len)}`).join(' + ')}</div><div class="muted" style="font-size:12px">scrap ${fmtL(Math.max(0,b.st.len-used))}</div></div>`; }).join('')}`).join('')}
-      ${R.from.length?`<div class="muted" style="font-weight:800;margin:12px 2px 4px">From the Shoring Cache / Entry tote</div><div class="card" style="padding:8px 12px">${R.from.map(f=>`<div>${f.q} × ${esc(f.label)}</div>`).join('')}</div>`:''}
+      ${R.from.length?`<div class="muted" style="font-weight:800;margin:12px 2px 4px">From the truck (Shoring Cache, Entry tote, pickets)</div><div class="card" style="padding:8px 12px">${R.from.map(f=>`<div>${f.q} × ${esc(f.label)}</div>`).join('')}</div>`:''}
       ${R.sheets?`<div class="muted" style="font-weight:800;margin:12px 2px 4px">Plywood: ${R.sheets} sheet${R.sheets>1?'s':''} (¾" 4×8)</div><div class="card" style="padding:8px 12px">${R.ply.map(x=>`<div>${x.q} × ${esc(x.label)}</div>`).join('')}</div>`:''}
       ${Object.keys(R.nails).length?`<div class="muted" style="font-weight:800;margin:12px 2px 4px">Nails (logged – adjust if you used more or less)</div><div class="card" style="padding:8px 12px">${Object.entries(R.nails).map(([k,q])=>{ const nb=nailBox(k), v=st.nails[k]??q;
         return `<div class="row" style="gap:8px;margin:4px 0"><span style="flex:1"><b>${k}</b> nails${nb?`<div class="muted" style="font-size:12px">${esc(nb.i.item)} · open box ≈ ${(nb.per-nailOpen(nb)).toLocaleString()} left</div>`:'<div class="muted" style="font-size:12px">No collated '+k+' box on the truck list – not logged</div>'}</span><input class="in" inputmode="numeric" data-sbnail="${k}" value="${v}" style="max-width:90px;margin:0"></div>`; }).join('')}

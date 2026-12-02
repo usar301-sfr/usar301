@@ -579,7 +579,8 @@ const isSquad = h => /^Squad: /.test(h||'');
 const hName = h => isSquad(h) ? h.slice(7) : h;
 const hLabel = h => isSquad(h) ? hName(h)+' (squad)' : h;
 // Admin record fix: a TRANSFER "To: Back on truck" takes gear off a holder's list (no On Hand change) – nobody holds it
-const BACK_ON_TRUCK = 'Back on truck';
+const BACK_ON_TRUCK = 'Back on truck', USED_UP = 'Used up';   // TRANSFER targets that take gear off a holder's list
+const offList = b => b===BACK_ON_TRUCK || b===USED_UP;
 function allHolders(){ const m={}; S.items.forEach(i=>{ kitHolders(i.id).forEach(([h,q])=>{ (m[h]=m[h]||[]).push([i,q]); });
   if(isKit(i)) pieceHolders(i).forEach(([h,pc,q])=>{ (m[h]=m[h]||[]).push([{...i, item:i.item+' › '+pc, piece:pc, kit:[], unit:'PC'}, q]); }); }); return m; }
 const activeSquads = () => Object.keys(allHolders()).filter(isSquad).map(hName);
@@ -1384,11 +1385,11 @@ function repCost(rows,pmap){ const n={}, sv={}; rows.forEach(l=>{ const s={USED:
 /*__SHORE__*/
 // ---------- History: one incident / training, entry by entry ----------
 function evHolders(rows){ const iss={}, back={}, out={}, mv={}; const add=(o,h,id,q)=>{ (o[h]=o[h]||{}); o[h][id]=(o[h][id]||0)+q; };
-  rows.slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts)).forEach(l0=>{ const pcK=pieceOf(l0), l=pcK?{...l0, id:l0.id+'|'+pcK, notes:String(l0.notes||'').replace(/^Kit piece: [^·]+( · )?/,'')}:l0, q=Number(l.qty)||0, n=l.notes||'';
+  rows.slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts)).forEach(l0=>{ const pcK=pieceOf(l0), l=pcK?{...l0, id:l0.id+'|'+pcK, notes:String(l0.notes||'').replace(/^Kit piece: [^·]*·?\s*/,'')}:l0, q=Number(l.qty)||0, n=l.notes||'';
     const i=/Issued to: ([^·|]+)/.exec(n), r=/Returned by: ([^·|]+)/.exec(n), tr=/^From: (.+?) · To: (.+?)(?: · |$)/.exec(n);
     if(l.action==='USED'&&i){ const h=i[1].trim(); add(iss,h,l.id,q); add(out,h,l.id,q); }
     if(l.action==='RETURNED'&&r){ const h=r[1].trim(); add(back,h,l.id,q); add(out,h,l.id,-q); }
-    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(); add(out,a,l.id,-q); if(b===BACK_ON_TRUCK) add(back,a,l.id,q); else { add(out,b,l.id,q); add(iss,b,l.id,q); add(mv,a,l.id,q); } } });
+    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(); add(out,a,l.id,-q); if(b===BACK_ON_TRUCK) add(back,a,l.id,q); else if(b!==USED_UP) { add(out,b,l.id,q); add(iss,b,l.id,q); add(mv,a,l.id,q); } } });
   Object.values(out).forEach(o=>Object.keys(o).forEach(k=>{ if(o[k]<=0) delete o[k]; }));
   Object.keys(out).forEach(h=>{ if(!Object.keys(out[h]).length) delete out[h]; });
   return {iss, back, out, mv}; }
@@ -1401,13 +1402,14 @@ function histEvents(all, kind){
     .sort((a,b)=>b.start-a.start); }
 const itemName = l => { const p=pieceOf(l); return p? p+' (from '+String(l.item).split(' › ')[0]+')' : l.item; };
 function tlText(l){ const n=l.notes||'', q=l.qty, it=itemName(l);
-  const i=/Issued to: ([^·|]+)/.exec(n), r=/Returned by: ([^·|]+)/.exec(n), tr=/^From: (.+?) · To: (.+?)(?: · |$)/.exec(n), pc=pieceOf(l);
+  const i=/Issued to: ([^·|]+)/.exec(n), r=/Returned by: ([^·|]+)/.exec(n), tr=/^From: (.+?) · To: (.+?)(?: · |$)/.exec(n.replace(/^Kit piece: [^·]*·?\s*/,'')), pc=pieceOf(l);
   const rest=n.replace(/Kit piece: [^·]+( · )?/,'').replace(/Issued to: [^·|]+( · )?/,'').replace(/Returned by: [^·|]+( · )?/,'').replace(/^From: .+? · To: [^·]+( · )?/,'').trim().replace(/^·\s*|\s*·$/g,'');
   let s;
   if(l.action==='CLOSED') return `<b>closed it out</b>`+(n?`<div class="muted" style="font-size:12.5px">${esc(n)}</div>`:'');
   if(l.action==='REOPENED') return `<b>reopened it</b>`+(n?`<div class="muted" style="font-size:12.5px">${esc(n)}</div>`:'');
   if(l.action==='USED') s= i? `issued ${q} × ${esc(it)} → <b>${esc(hLabel(i[1].trim()))}</b>` : pc? `pulled ${q} × ${esc(it)}` : `used ${q} × ${esc(it)}`;
   else if(l.action==='RETURNED') s= r? `checked in ${q} × ${esc(it)} from <b>${esc(hLabel(r[1].trim()))}</b>` : pc? `put back ${q} × ${esc(it)}` : `returned ${q} × ${esc(it)}`;
+  else if(l.action==='TRANSFER'&&tr&&tr[2].trim()===USED_UP) s=`used up ${q} × ${esc(it)} – <b>${esc(hLabel(tr[1].trim()))}</b> (not coming back)`;
   else if(l.action==='TRANSFER'&&tr&&tr[2].trim()===BACK_ON_TRUCK) s=`record fixed: ${q} × ${esc(it)} off <b>${esc(hLabel(tr[1].trim()))}</b>’s list – already back on the truck`;
   else if(l.action==='TRANSFER') s= tr? `moved ${q} × ${esc(it)} from ${esc(hLabel(tr[1].trim()))} → <b>${esc(hLabel(tr[2].trim()))}</b>` : `moved ${q} × ${esc(it)}`;
   else if(l.action==='REPLACE') s=`marked ${q} × ${esc(it)} damaged / out of service`;
@@ -1551,7 +1553,7 @@ function kitHolders(id){
     if(l.action==='USED'&&iss){ const n=iss[1].trim(); m[n]=(m[n]||0)+Number(l.qty||0); }
     if(l.action==='RETURNED'&&ret){ const n=ret[1].trim(); m[n]=Math.max(0,(m[n]||0)-Number(l.qty||0)); }
     const tr=/^From: (.+?) · To: (.+?)(?: · |$)/.exec(l.notes||'');
-    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(), q=Number(l.qty||0), mv=Math.min(q,m[a]||0); m[a]=(m[a]||0)-mv; if(b!==BACK_ON_TRUCK) m[b]=(m[b]||0)+mv; }
+    if(l.action==='TRANSFER'&&tr){ const a=tr[1].trim(), b=tr[2].trim(), q=Number(l.qty||0), mv=Math.min(q,m[a]||0); m[a]=(m[a]||0)-mv; if(!offList(b)) m[b]=(m[b]||0)+mv; }
   });
   return Object.entries(m).filter(([,q])=>q>0);
 }
@@ -1562,6 +1564,7 @@ function kitMissing(i){
     const n=l.notes||'';
     if(l.action==='COUNT' && /^Kit check/.test(n)){ m={}; const mm=/Missing: (.*)$/.exec(n);
       if(mm) mm[1].split(',').forEach(x=>{ const r=/^(.*?) ×(\d+)$/.exec(x.trim()); if(r) m[r[1]]=+r[2]; }); }
+    if(l.action==='RESTOCKED'&&/Missing replaced/.test(n)){ const p=pieceOf(l); if(p&&m[p]) m[p]=Math.max(0,m[p]-(Number(l.qty)||0)); }
     const rp=/Pieces replaced: ([^·]+)/.exec(n); if(l.action==='RESTOCKED'&&rp) rp[1].split(',').forEach(x=>{ delete m[x.trim()]; });
     const md=/Missing\/damaged: ([^·]+)/.exec(n); if(l.action==='RETURNED'&&md) md[1].split(',').forEach(x=>{ const k=x.trim(); m[k]=(m[k]||0)+1; });
   });
@@ -1577,7 +1580,7 @@ function pieceHolders(i){ const m={}, key=(h,pc)=>h+'\u0001'+pc;
     const iss=/Issued to: ([^·|]+)/.exec(n), ret=/Returned by: ([^·|]+)/.exec(n), tr=/From: (.+?) · To: (.+?)(?: · |$)/.exec(n);
     if(l.action==='USED'&&iss){ const k=key(iss[1].trim(),pc); m[k]=(m[k]||0)+q; }
     if(l.action==='RETURNED'&&ret){ const k=key(ret[1].trim(),pc); m[k]=Math.max(0,(m[k]||0)-q); }
-    if(l.action==='TRANSFER'&&tr){ const a=key(tr[1].trim(),pc), mv=Math.min(q,m[a]||0); m[a]=(m[a]||0)-mv; if(tr[2].trim()!==BACK_ON_TRUCK){ const b=key(tr[2].trim(),pc); m[b]=(m[b]||0)+mv; } } });
+    if(l.action==='TRANSFER'&&tr){ const a=key(tr[1].trim(),pc), mv=Math.min(q,m[a]||0); m[a]=(m[a]||0)-mv; if(!offList(tr[2].trim())){ const b=key(tr[2].trim(),pc); m[b]=(m[b]||0)+mv; } } });
   return Object.entries(m).filter(([,q])=>q>0).map(([k,q])=>{ const [h,pc]=k.split('\u0001'); return [h,pc,q]; }); }
 /* Kit screen: what each piece action can do – Pull (what's in the kit), Put back (from a chosen holder, or pieces pulled
    without a name), Restock (pieces used up without a name). needWho: pieces are assigned, so Put back must say who. */
@@ -1585,15 +1588,15 @@ function kitPieceState(i, act, from){
   const out=Object.fromEntries(pieceOut(i)), mis=Object.fromEntries(kitMissing(i)), kits=Math.max(0,Number(i.onHand)||0), H=pieceHolders(i), asg={}, tot={};
   H.forEach(([h,pc,q])=>{ asg[pc]=(asg[pc]||0)+q; tot[h]=(tot[h]||0)+q; });
   const free=k=>Math.max(0,(out[k.n]||0)-(asg[k.n]||0)), freeTot=i.kit.reduce((a,k)=>a+free(k),0), needWho=act==='PRET'&&H.length>0;
-  const max = act==='PUSE' ? (k=>Math.max(0,(Number(k.q)||1)*kits-(out[k.n]||0)-(mis[k.n]||0)))
-    : act==='PRST' ? free : !needWho ? (k=>out[k.n]||0) : from===undefined ? (()=>0) : from==='' ? free
+  const max = act==='PUSE' ? (k=>Math.max(0,(Number(k.q)||1)*kits-Math.max(out[k.n]||0,asg[k.n]||0)-(mis[k.n]||0)))   // pieces still assigned stay counted out, even after a kit check
+    : act==='PRST' ? (k=>free(k)+(mis[k.n]||0)) : !needWho ? (k=>out[k.n]||0) : from===undefined ? (()=>0) : from==='' ? free
     : (k=>((H.find(([h,pc])=>h===from&&pc===k.n)||[])[2]||0));
-  return {kits, H, tot, freeTot, needWho, max, list: act==='PUSE'? i.kit : i.kit.filter(k=>max(k)>0)};
+  return {kits, H, tot, freeTot, needWho, max, free, mis, list: act==='PUSE'? i.kit : i.kit.filter(k=>max(k)>0)};
 }
 function pieceOut(i){ let m={};
   S.log.filter(l=>l.id===i.id).slice().reverse().forEach(l=>{
     if(l.action==='COUNT' && /^Kit check/.test(l.notes||'')){ m={}; return; }
-    const p=pieceOf(l); if(!p) return; const s={USED:1,REPLACE:1,RETURNED:-1,RESTOCKED:-1}[l.action]; if(!s) return;
+    const p=pieceOf(l); if(!p || /Missing replaced/.test(l.notes||'')) return; const s={USED:1,REPLACE:1,RETURNED:-1,RESTOCKED:-1}[l.action]; if(!s) return;
     m[p]=Math.max(0,(m[p]||0)+s*(Number(l.qty)||0)); });
   return Object.entries(m).filter(([,q])=>q>0); }
 // ---------- Shoring cut list (USACE US&R FOG Ed. 9) → cost of each cut piece ----------
@@ -1766,7 +1769,7 @@ function fixRecord(id, from, piece){
     $('#fxWhy').oninput=()=>{ why=$('#fxWhy').value; $('#fxSave').disabled=!why.trim(); };
     $('#fxDec').onclick=()=>{ keep(); q=Math.max(1,q-1); draw(); }; $('#fxInc').onclick=()=>{ keep(); q=Math.min(have,q+1); draw(); }; $('#fxQ').onchange=()=>{ keep(); draw(); };
     $('#fxSave').onclick=async()=>{ keep(); const r=why.trim(); if(!r||!canCost()) return;
-      const src=S.log.find(l=>l.id===id && l.kind && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(from));
+      const src=S.log.find(l=>l.id===id && l.kind && (piece? pieceOf(l)===piece : !pieceOf(l)) && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(from));
       const ln={id, qty:q, note:`From: ${from} · To: ${BACK_ON_TRUCK} · Record fix: ${r}`}; if(piece) ln.piece=piece;
       const ok=await submit({action:'TRANSFER', lines:[ln], kind:src?src.kind:'', details:src?src.details:'', incident:src?src.incident:'', notes:''});
       if(ok){ closeSheet(); toast(`Record fixed – ${i.item} off ${hLabel(from)}’s list`); } };
@@ -1785,7 +1788,7 @@ function moveGear(id, from){
     $('#mvTo').oninput=()=>{ to=$('#mvTo').value; const b=$('#mvGo'), h=okTo(); b.disabled=!h; b.textContent=h?`Move ${q} to ${hLabel(h)}`:'Pick who it goes to'; };
     if($('#mvDec')){ $('#mvDec').onclick=()=>{ keep(); q=Math.max(1,q-1); draw(); }; $('#mvInc').onclick=()=>{ keep(); q=Math.min(have,q+1); draw(); }; $('#mvQ').onchange=()=>{ keep(); draw(); }; }
     $('#mvGo').onclick=async()=>{ keep(); const h=okTo(); if(!h) return;
-      const src=S.log.find(l=>l.id===id && (l.notes||'').includes(from) && l.kind);
+      const src=S.log.find(l=>l.id===id && !pieceOf(l) && (l.notes||'').includes(from) && l.kind);
       const ok=await submit({action:'TRANSFER', lines:[{id, qty:q, note:`From: ${from} · To: ${h}`}], kind:src?src.kind:'', details:src?src.details:'', incident:src?src.incident:'', notes:''});
       if(ok){ closeSheet(); toast(`Moved ${q} × ${i.item} to ${hLabel(h)}`); } };
   });
@@ -1795,7 +1798,7 @@ function itemSheet(id, opt){
   const i=S.items.find(x=>x.id===id); if(!i) return;
   // kits open on Pull pieces; kits the truck carries several of (Tool Belts) are mostly issued whole, so they open on Issue
   const st=linkCtx({action:(opt&&opt.action)||(isKit(i)&&!(Number(i.full)>1)?'PUSE':'USED')});
-  let pfrom=(opt&&opt.from!==undefined)?opt.from:undefined, pwho='', kmore=false;
+  let pfrom=(opt&&opt.from!==undefined)?opt.from:undefined, pwho='', kmore=false, pused=false;
   const kmoreOpen=()=>kmore||['USED','RETURNED','REPLACE','RESTOCKED','KCHK'].includes(st.action); let qty=1, note='', who='', missing=new Set(), kOpen=new Set(), rOpen=new Set(), ck={}, iss=[''], ret=null, rk={}, pq={}, pOpen=new Set(), rq={}, plain=false;
   if(opt&&opt.ret&&isKit(i)) ret=opt.ret;
   const kit=isKit(i), names=[...new Set(S.crew.map(c=>c.name))];
@@ -1819,8 +1822,8 @@ function itemSheet(id, opt){
       ${done?`<button class="btn ${done===i.kit.length?'primary':''} block" id="kSave" style="margin-top:8px" ${done<i.kit.length?'disabled':''}>${done<i.kit.length?`Mark every piece to save (${done}/${i.kit.length})`:nk?`Save kit check · ${nk} piece${nk>1?'s':''} missing`:'Save kit check · all there'}</button>`:''}
       ${cur.length?`<p class="sub" style="margin-top:8px;color:#9b1c13"><b>Missing now:</b> ${esc(kitMissTxt(cur))}</p>`:''}
       ${lk?`<p class="muted" style="font-size:12px;margin-top:4px">Last kit check ${esc(fmtTime(lk.ts))} by ${esc(lk.name)}</p>`:''}`; })()+`
-`:kit?kitHead(i)+`<p class="sub kitline">${esc(i.kit.map(k=>k.n+' '+((Number(k.q)||1)*Math.max(0,Number(i.onHand)||0)-(Object.fromEntries(pieceOut(i))[k.n]||0))).join(' · '))}</p>`:''}
-    ${(()=>{ const kh=kitHolders(i.id); return kh.length?`<p class="sub" style="margin-top:8px">Out with: <b>${esc(kh.map(([n,q])=>hLabel(n)+(q>1?' ('+q+')':'')).join(', '))}</b></p>`:''; })()}
+`:kit?kitHead(i)+(()=>{ const P=kitPieceState(i,'PUSE'); return `<p class="sub kitline">${esc(i.kit.map(k=>k.n+' '+P.max(k)).join(' · '))}</p>`; })():''}
+    ${(()=>{ const kh=kitHolders(i.id), ph=kit?pieceHolders(i):[]; return kh.length||ph.length?`<p class="sub" style="margin-top:8px">Out with: <b>${esc([...kh.map(([n,q])=>hLabel(n)+(q>1?' ('+q+')':'')), ...ph.map(([h,pc,q])=>hLabel(h)+' – '+pc+' ×'+q)].join(', '))}</b></p>`:''; })()}
     <label class="f">Log</label>
     ${kit?`<div class="seg kitacts">${[['PUSE','Pull pieces'],['PRET','Put back'],['PRST','Restock']].map(([a,l])=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${l}</button>`).join('')}</div>
       <button class="btn sm kmorebtn" id="kMore" type="button">${kmoreOpen()?'Less ▴':'More ▸ whole kit · check contents'}</button>
@@ -1849,8 +1852,8 @@ function itemSheet(id, opt){
     : kit&&['PUSE','PRET','PRST'].includes(st.action)?(()=>{ const use=st.action==='PUSE', rst=st.action==='PRST', P=kitPieceState(i,st.action,pfrom), tot=Object.values(pq).reduce((a,b)=>a+b,0), wait=P.needWho&&pfrom===undefined;
       if(use&&!P.kits) return `<div class="empty" style="padding:14px;margin-top:10px">The ${esc(i.item)} isn't on the truck right now, so there are no pieces to pull.</div>`;
       if(!P.needWho&&!P.list.length) return `<div class="empty" style="padding:14px;margin-top:10px">${rst?'Nothing to restock – no pieces are out of this kit.':'No pieces are out of this kit right now.'}</div>`;
-      const list=wait?[]:P.list, who=P.needWho?`<label class="f">Who brought them back? <span style="color:var(--miss)">(required)</span></label><div class="whoback" style="margin:0 0 10px">${Object.entries(P.tot).map(([h,n])=>`<button class="chip ${pfrom===h?'on':''}" data-pfrom="${esc(h)}">${esc(hLabel(h))} · ${n} pcs</button>`).join('')}${P.freeTot?`<button class="chip ${pfrom===''?'on':''}" data-pfrom="">Not assigned · ${P.freeTot} pcs</button>`:''}</div>`:'';
-      return `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">${use?'How many of each piece were pulled out. The kit stays on the truck.':rst?'New pieces put into the kit to replace ones used up.':'How many of each piece went back into the kit.'}</p>${who}
+      const list=wait?[]:P.list, who=P.needWho?`<label class="f">Who brought them back? <span style="color:var(--miss)">(required)</span></label><div class="whoback" style="margin:0 0 10px">${Object.entries(P.tot).map(([h,n])=>`<button class="chip ${pfrom===h?'on':''}" data-pfrom="${esc(h)}">${esc(hLabel(h))} · ${n} pcs</button>`).join('')}${P.freeTot?`<button class="chip ${pfrom===''?'on':''}" data-pfrom="">Not assigned · ${P.freeTot} pcs</button>`:''}</div>${pfrom?`<div class="seg" style="margin:0 0 10px"><button class="${pused?'':'on'}" id="pBack">Brought back</button><button class="${pused?'on':''}" id="pUsed">Used up – not coming back</button></div>`:''}`:'';
+      return `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">${use?'How many of each piece were pulled out. The kit stays on the truck.':rst?'New pieces put into the kit to replace ones used up or missing.':pused&&pfrom?'Pieces used up (e.g. left in a shore). Takes them off '+esc(hLabel(pfrom))+'’s list – Restock them when they’re replaced.':'How many of each piece went back into the kit.'}</p>${who}
       ${list.length?`<div class="kitlist" style="margin-top:0">${kitBody(list,(k)=>{ const x=i.kit.indexOf(k), v=pq[k.n]||0, m=P.max(k);
         return `<div class="kr pcrow ${v?'on':''}"><span class="nm" style="flex:1">${esc(k.n)}<span class="pcav">${use?`${m} in kit`:rst?`${m} to restock`:`${m} out`}</span></span>
           <div class="stepper"><button data-pm="${x}" ${v?'':'disabled'}>−</button><input data-pv="${x}" inputmode="numeric" value="${v}"><button data-pp="${x}" ${v<m?'':'disabled'}>+</button></div></div>`; },pOpen,k=>pq[k.n]?'ok':undefined,'psk')}</div>`:''}
@@ -1858,7 +1861,7 @@ function itemSheet(id, opt){
         <input class="in" id="pWho" list="holderNames" placeholder="Start typing a name, or tap a squad" value="${esc(pwho)}">
         <div class="sqchips">${[...new Set([...activeSquads(),...SQUAD_PRESETS])].map(sq=>`<button type="button" class="chip sm ${normHolder(pwho)==='Squad: '+sq?'on':''}" data-pwq="${esc(sq)}">${esc(sq)}</button>`).join('')}</div>${holderList()}`:''}
       <label class="f">Notes (optional)</label><input class="in" id="sNote" value="${esc(note)}">
-      <div style="height:12px"></div><button class="btn primary block" id="pSave" ${tot&&!wait?'':'disabled'}>${wait?'Pick who brought them back':tot?`${use?'Pull':rst?'Restock':'Put back'} ${tot} piece${tot>1?'s':''}${use&&normHolder(pwho)?' → '+esc(hLabel(normHolder(pwho))):''}`:'Pick at least one piece'}</button>`; })()
+      <div style="height:12px"></div><button class="btn primary block" id="pSave" ${tot&&!wait?'':'disabled'}>${wait?'Pick who brought them back':tot?`${pused&&pfrom&&!use&&!rst?`Mark ${tot} piece${tot>1?'s':''} used up`:`${use?'Pull':rst?'Restock':'Put back'} ${tot} piece${tot>1?'s':''}${use&&normHolder(pwho)?' → '+esc(hLabel(normHolder(pwho))):''}`}`:'Pick at least one piece'}</button>`; })()
     : kit&&st.action==='KCHK'? ''
     : !kit&&st.action==='RETURNED'&&kitHolders(i.id).length&&!plain?`<label class="f">Check in from</label>
       ${kitHolders(i.id).map(([h,q])=>{ const v=Math.min(rq[h]??q,q); return `<div class="holdcard"><div class="row"><b style="flex:1">${isSquad(h)?'<span class="sqtag">Squad</span>'+esc(hName(h)):esc(h)} <span class="muted" style="font-weight:600">has ${q}</span></b>
@@ -1898,7 +1901,7 @@ function itemSheet(id, opt){
       const ro=$('#retOk'); if(ro) ro.onclick=async()=>{
         // use the top Incident/Training if set, otherwise the one this kit was issued under
         let kind=st.kind, details=st.details, incident=st.incident;
-        if(!ctxReady()){ const src=S.log.find(l=>l.id===id && l.kind && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(ret));
+        if(!ctxReady()){ const src=S.log.find(l=>l.id===id && l.kind && !pieceOf(l) && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(ret));
           if(src&&src.kind){ kind=src.kind; details=src.details; incident=src.incident; } else { needCtx(); return; } }
         if(i.kit.some(k=>!rk[k.n])){ toast('Check every piece first'); return; }
         const mis=i.kit.filter(k=>rk[k.n]==='x').map(k=>k.n);
@@ -1932,13 +1935,14 @@ function itemSheet(id, opt){
         document.querySelectorAll('[data-hfx]').forEach(b=>b.onclick=()=>fixRecord(id, b.dataset.hfx));
         document.querySelectorAll('[data-hret]').forEach(b=>b.onclick=async()=>{ const h=b.dataset.hret, q=Math.min(rq[h]??hq[h],hq[h]);
           let kind=st.kind, details=st.details, incident=st.incident;
-          if(!ctxReady()){ const src=S.log.find(l=>l.id===id && l.kind && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(h));
+          if(!ctxReady()){ const src=S.log.find(l=>l.id===id && l.kind && !pieceOf(l) && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(h));
             if(src&&src.kind){ kind=src.kind; details=src.details; incident=src.incident; } else { needCtx(); return; } }
           const ok=await submit({action:'RETURNED', lines:[{id, qty:q, note:'Returned by: '+h}], incident:kind==='Incident'?(incident||'').trim():'', details:(details||'').trim(), notes:'', kind});
           if(ok){ closeSheet(); toast(`Checked in ${q} × ${i.item} from ${hLabel(h)}`); } }); }
       // pieces pulled from / put back into the kit
       { const use=st.action==='PUSE', rst=st.action==='PRST', P=kitPieceState(i,st.action,pfrom), max=P.max;
-        document.querySelectorAll('[data-pfrom]').forEach(b=>b.onclick=()=>{ keep(); pfrom=b.dataset.pfrom; pq={}; draw(); });
+        document.querySelectorAll('[data-pfrom]').forEach(b=>b.onclick=()=>{ keep(); pfrom=b.dataset.pfrom; pq={}; pused=false; draw(); });
+        const pu=$('#pUsed'), pb=$('#pBack'); if(pu){ pu.onclick=()=>{ keep(); pused=true; draw(); }; pb.onclick=()=>{ keep(); pused=false; draw(); }; }
         const pw=$('#pWho'); if(pw) pw.oninput=()=>{ pwho=pw.value; const b=$('#pSave'), h=normHolder(pwho), t=Object.values(pq).reduce((a,c)=>a+c,0); if(b&&t) b.textContent=`Pull ${t} piece${t>1?'s':''}${h?' → '+hLabel(h):''}`; };
         document.querySelectorAll('[data-pwq]').forEach(b=>b.onclick=()=>{ keep(); pwho = normHolder(pwho)==='Squad: '+b.dataset.pwq ? '' : 'Squad: '+b.dataset.pwq; draw(); });
         const setq=(x,v)=>{ keep(); const k=i.kit[x]; v=Math.max(0,Math.min(max(k),Number(v)||0)); if(v) pq[k.n]=v; else delete pq[k.n]; draw(); };
@@ -1949,12 +1953,19 @@ function itemSheet(id, opt){
         const ps=$('#pSave'); if(ps) ps.onclick=async()=>{ keep(); const ent=Object.entries(pq).filter(([,q])=>q>0); if(!ent.length) return;
           if(P.needWho && pfrom===undefined){ toast('Pick who brought them back'); return; }
           let kind=st.kind, details=st.details, incident=st.incident;
-          if(!rst && !ctxReady()){ const src=!use && S.log.find(l=>l.id===id && l.action==='USED' && pieceOf(l) && l.kind);
+          const gone = !use && !rst && pused && !!pfrom;   // assigned pieces used up – off their list, still out of the kit
+          if(!rst && !ctxReady()){   // file it under the pull these pieces came from (same holder, same piece)
+            const mine=l=>{ const iss=/Issued to: ([^·|]+)/.exec(l.notes||''); return pfrom ? !!iss && iss[1].trim()===pfrom : !iss; };
+            const src=!use && S.log.find(l=>l.id===id && l.action==='USED' && pieceOf(l) && pq[pieceOf(l)] && mine(l) && l.kind);
             if(src){ kind=src.kind; details=src.details; incident=src.incident; } else { needCtx(); return; } }
-          const h=normHolder(pwho), tag = use&&h ? 'Issued to: '+h : (!use&&!rst&&pfrom) ? 'Returned by: '+pfrom : '';
+          const h=normHolder(pwho), tag = use&&h ? 'Issued to: '+h : gone ? `From: ${pfrom} · To: ${USED_UP}` : (!use&&!rst&&pfrom) ? 'Returned by: '+pfrom : '';
           const nt=[tag, note.trim()].filter(Boolean).join(' · ');
-          const ok=await submit({action:use?'USED':rst?'RESTOCKED':'RETURNED', lines:ent.map(([n,q])=>({id, qty:q, piece:n, note:nt})), incident:!rst&&kind==='Incident'?(incident||'').trim():'', details:rst?'':(details||'').trim(), notes:'', kind:rst?'':kind});
-          if(ok){ const n=ent.reduce((a,[,q])=>a+q,0); pq={}; closeSheet(); toast(use?`Pulled ${n} piece${n>1?'s':''} from ${i.item}${h?' → '+hLabel(h):''}`:rst?`Restocked ${n} piece${n>1?'s':''} in ${i.item}`:`Put ${n} piece${n>1?'s':''} back in ${i.item}`); } };
+          // Restock: pieces out of the kit first, then pieces a kit check found missing ("Missing replaced")
+          const lines = rst ? ent.flatMap(([n,q])=>{ const k=i.kit.find(x=>x.n===n), a=Math.min(q,P.free(k)), b=q-a;
+              return [a&&{id, qty:a, piece:n, note:nt}, b&&{id, qty:b, piece:n, note:['Missing replaced', note.trim()].filter(Boolean).join(' · ')}].filter(Boolean); })
+            : ent.map(([n,q])=>({id, qty:q, piece:n, note:nt}));
+          const ok=await submit({action:use?'USED':rst?'RESTOCKED':gone?'TRANSFER':'RETURNED', lines, incident:!rst&&kind==='Incident'?(incident||'').trim():'', details:rst?'':(details||'').trim(), notes:'', kind:rst?'':kind});
+          if(ok){ const n=ent.reduce((a,[,q])=>a+q,0); pq={}; closeSheet(); toast(use?`Pulled ${n} piece${n>1?'s':''} from ${i.item}${h?' → '+hLabel(h):''}`:rst?`Restocked ${n} piece${n>1?'s':''} in ${i.item}`:gone?`${n} piece${n>1?'s':''} used up – off ${hLabel(pfrom)}’s list`:`Put ${n} piece${n>1?'s':''} back in ${i.item}`); } };
       }
       if(!$('#sSave')) return;
       $('#sDec').onclick=()=>{ $('#sQty').value=Math.max(0,(Number($('#sQty').value)||0)-1); };
