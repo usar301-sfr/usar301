@@ -723,7 +723,7 @@ function drawMenu(){
   $('#drawer').innerHTML = `<div class="mhead"><div class="mav">${esc(ini)}</div><div style="min-width:0"><b>${S.me?esc(S.me.name):'Not signed in'}</b><div>${S.me&&S.me.unit?esc(S.me.unit):''}</div>
       <div class="macct"><a href="#" id="swapUser">${S.me?'Switch user':'Sign in'}</a>${S.me?'<span>·</span><a href="#" id="signOut">Sign out</a>':''}</div></div></div>`
    + MN.map(([h,links])=>`<h4>${h}</h4>`+links.map(([r,t,ic])=>`<a href="#" data-route="${r}" class="mi ${S.route===r?'on':''}"><span class="mic">${ic}</span><span class="mtx">${t}</span>${badge(r)}</a>`).join('')).join('')
-   + `<div class="mfoot">USAR 301 · Summerville Fire-Rescue</div>`;
+   + `<div class="mfoot">USAR 301 · Summerville Fire-Rescue${window.USAR301_BUILD?`<br>Version ${esc(new Date(Number(window.USAR301_BUILD)*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}`:''}</div>`;
   document.querySelectorAll('[data-route]').forEach(a=>a.onclick=e=>{ e.preventDefault(); if(a.dataset.route==='shore'){ closeDrawer(); openShoreBuilder(); return; } go(a.dataset.route); });
   $('#swapUser').onclick = e=>{ e.preventDefault(); closeDrawer(); signIn(()=>render()); };
   const so=$('#signOut'); if(so) so.onclick = e=>{ e.preventDefault(); signOut(); };

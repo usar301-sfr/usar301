@@ -14,7 +14,7 @@ Owner: Specialized Chief Chris Savage. Admins: **Chris Savage** and **Chad Lobo*
 | `config.js` | `window.USAR301_API = '<Apps Script /exec URL>'` – empty = preview mode |
 | `manifest.webmanifest`, icons | Home-screen install (live: `id`/`start_url` `./`) |
 | `sandbox/` | **Built** sandbox copy (`index.html` with `SANDBOX = true`, Home Screen name "301 Sandbox", own `manifest.webmanifest`, no `config.js`). Its own address so Add to Home Screen saves the sandbox – a script-swapped manifest on `?sandbox=1` still saved the **live** app on iPhone. The live page forwards `?sandbox=1` here. |
-| `sw.js` | **Built** service worker (offline mode) from `src/app/sw.template.js`: one saved copy for live, sandbox and FOG (scope `/usar301/`), cache `usar301-<BUILD>`; pages/config network-first (4 s), pictures cache-first, Google Fonts stale-while-refresh, Apps Script untouched |
+| `sw.js` | **Built** service worker (offline mode) from `src/app/sw.template.js`: one saved copy for live, sandbox and FOG (scope `/usar301/`), cache `usar301-<BUILD>`; pages/config network-first (4 s; 25 s for the page's own `?v=<build>` update load), slow downloads still finish in the background (`ev.waitUntil`), pages saved under one key without the query, pictures cache-first, Google Fonts stale-while-refresh, Apps Script untouched |
 | `src/app/Index.template.html` | **App source** – all HTML/CSS/JS in one file |
 | `src/app/shore.js` | Shore Builder (FOG shore types, cut lists, nails) – injected at `/*__SHORE__*/` |
 | `src/app/build.py` | Builds `src/app/Index.html` (Apps Script/preview copy) and `src/app/github/index.html` (Pages copy) |
@@ -39,7 +39,7 @@ node tests/gs/gs_close.js                          # backend mocks
 cp github/index.html ../../index.html && cp github/sandbox/* ../../sandbox/ && cp github/sw.js ../../sw.js   # then commit + push main; Pages deploys in ~1 min
 gh api repos/usar301-sfr/usar301/actions/runs --jq '.workflow_runs[0] | .status+" "+(.conclusion//"")+" "+.head_sha[0:7]'
 ```
-- `build.py` stamps `window.USAR301_BUILD`; open phones auto-reload to the new build (keeps `?sandbox=1`).
+- `build.py` stamps `window.USAR301_BUILD`; open phones auto-reload to the new build (keeps `?sandbox=1`). The menu footer shows **Version <date time>** from that stamp, so you can tell which copy a phone has. Test: `tests/test_offline.py update`.
 - A Pages deploy occasionally fails with a GitHub 500 – an empty commit retry fixes it.
 - Commit both the source change in `src/` and the rebuilt `index.html` together.
 

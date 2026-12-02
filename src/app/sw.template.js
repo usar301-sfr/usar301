@@ -16,14 +16,17 @@ self.addEventListener('activate', e => {
 });
 
 const timeout = (ms, p) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
-async function networkFirst(req) {
+async function networkFirst(req, ev) {
   const c = await caches.open(CACHE);
+  // The page's own update load (?v=<newer build>) waits for the new version instead of falling back after 4 s
+  const u = new URL(req.url), wait = u.searchParams.has('v') ? 25000 : 4000;
+  u.search = ''; const key = u.href;                              // one saved copy per page, whatever ?v=… it was loaded with
+  const net = fetch(req).then(r => { if (r && r.ok) return c.put(key, r.clone()).then(() => r); return r; });
+  if (ev) ev.waitUntil(net.catch(() => null));                   // a slow download still finishes and is saved for next time
   try {
-    const r = await timeout(4000, fetch(req));
-    if (r && r.ok) c.put(req, r.clone());
-    return r;
+    return await timeout(wait, net);
   } catch (e) {
-    return (await c.match(req, {ignoreSearch: true})) || (req.mode === 'navigate' ? c.match(new URL('./', self.registration.scope).href) : undefined) || Response.error();
+    return (await c.match(key)) || (req.mode === 'navigate' ? c.match(new URL('./', self.registration.scope).href) : undefined) || Response.error();
   }
 }
 async function cacheFirst(req) {
@@ -44,5 +47,5 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   if (url.searchParams.has('nc')) return;                       // the page's own "is there a newer build?" check
   const page = req.mode === 'navigate' || /\.(html|js|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/');
-  e.respondWith(page ? networkFirst(req) : cacheFirst(req));
+  e.respondWith(page ? networkFirst(req, e) : cacheFirst(req));
 });

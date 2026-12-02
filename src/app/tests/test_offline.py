@@ -20,6 +20,18 @@ class H(http.server.SimpleHTTPRequestHandler):
         return '/nonexistent'
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store'); super().end_headers()
+    # test switches: SLOW = seconds to delay app pages; NEWBUILD = pretend a newer version is published (rewrites the build stamp)
+    SLOW = 0; NEWBUILD = ''
+    def do_GET(self):
+        p = self.path.split('?', 1)[0]
+        is_page = p.endswith('/usar301/') or p.endswith('/usar301/index.html')
+        if is_page and H.SLOW: __import__('time').sleep(H.SLOW)
+        if is_page and H.NEWBUILD:
+            body = open(self.translate_path(self.path), 'rb').read().decode()
+            import re as _re
+            body = _re.sub(r'USAR301_BUILD="\d+"', 'USAR301_BUILD="%s"' % H.NEWBUILD, body).encode()
+            self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body); return
+        return super().do_GET()
 
 def serve():
     s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
@@ -253,6 +265,31 @@ async def section_sw(b, base):
     check("sw: sandbox never queues:", await pg.evaluate("canQueue()"), False)
     await ctx.close()
 
+async def section_update(b, base):
+    fake = FakeGAS()
+    ctx, pg = await open_app(b, base, fake); await signin(pg)
+    await pg.reload(); await pg.wait_for_timeout(1500); await sw_ready(pg)
+    old = await pg.evaluate("window.USAR301_BUILD")
+    # menu shows the version so anyone can tell which copy a phone has
+    await pg.evaluate("openDrawer()"); await pg.wait_for_timeout(200)
+    foot = await pg.inner_text('#drawer .mfoot')
+    want = await pg.evaluate("new Date(Number(window.USAR301_BUILD)*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})")
+    check("menu shows version:", ('Version ' + want) in foot, True)
+    await pg.evaluate("closeDrawer()")
+    # a newer version is published and the connection is slow (6 s): the explicit update load waits for it
+    H.NEWBUILD = str(int(old) + 100); H.SLOW = 6
+    await pg.goto(base + '?v=' + H.NEWBUILD, timeout=30000); await pg.wait_for_timeout(500)
+    check("slow signal: update load gets the new version:", await pg.evaluate("window.USAR301_BUILD"), H.NEWBUILD)
+    # ordinary open on slow signal: the saved copy shows quickly, the new copy is saved in the background for next time
+    H.NEWBUILD = str(int(old) + 200)
+    await pg.goto(base, timeout=30000); await pg.wait_for_timeout(8000)      # let the background download finish
+    H.SLOW = 0
+    await ctx.set_offline(True); fake.offline = True
+    await pg.reload(); await pg.wait_for_timeout(1500)
+    check("next open (offline) has the version saved in the background:", await pg.evaluate("window.USAR301_BUILD"), H.NEWBUILD)
+    H.NEWBUILD = ''
+    await ctx.close()
+
 async def main():
     srv = serve(); base = f"http://127.0.0.1:{srv.server_address[1]}/usar301/"
     async with async_playwright() as p:
@@ -261,6 +298,7 @@ async def main():
         if not ONLY or 'queue' in ONLY: await section_queue(b, base)
         if not ONLY or 'sw' in ONLY: await section_sw(b, base)
         if not ONLY or 'fixes' in ONLY: await section_fixes(b, base)
+        if not ONLY or 'update' in ONLY: await section_update(b, base)
         print("errors:", errs); await b.close()
     srv.shutdown()
 asyncio.run(main())
