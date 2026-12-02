@@ -49,6 +49,7 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
 .navcard{cursor:pointer}
+.kitacts{margin-bottom:6px}.kmorebtn{display:block;margin:0 0 8px;padding:6px 10px;font-size:13px;background:transparent;border:0;color:var(--muted);font-weight:700}.kitmore{margin-bottom:6px}.kitline{margin:6px 0 0;font-size:13px}
 .whoback{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px;padding:8px 10px;background:#fff7e6;border:1px solid #f0d49a;border-radius:10px}.whoback span{font-weight:800;font-size:13px;color:#7a4b00;width:100%}.whoback .chip{margin:0}
 .obb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:10px 14px;background:#e8f1fb;border-bottom:1px solid #b9d3ee;color:#123a63;font-weight:700;font-size:14px}.obb span{flex:1;min-width:180px}.obb.bad{background:#fdecec;border-color:#f1b5b5;color:#7f1d1d}.obb .btn{padding:7px 12px}
 .a.PEND{background:#e8f1fb;color:#123a63}.logrow.pend{border-style:dashed}
@@ -381,7 +382,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1796238957";
+<script>window.USAR301_BUILD="1796240801";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -589,7 +590,8 @@ const hName = h => isSquad(h) ? h.slice(7) : h;
 const hLabel = h => isSquad(h) ? hName(h)+' (squad)' : h;
 // Admin record fix: a TRANSFER "To: Back on truck" takes gear off a holder's list (no On Hand change) – nobody holds it
 const BACK_ON_TRUCK = 'Back on truck';
-function allHolders(){ const m={}; S.items.forEach(i=>kitHolders(i.id).forEach(([h,q])=>{ (m[h]=m[h]||[]).push([i,q]); })); return m; }
+function allHolders(){ const m={}; S.items.forEach(i=>{ kitHolders(i.id).forEach(([h,q])=>{ (m[h]=m[h]||[]).push([i,q]); });
+  if(isKit(i)) pieceHolders(i).forEach(([h,pc,q])=>{ (m[h]=m[h]||[]).push([{...i, item:i.item+' › '+pc, piece:pc, kit:[], unit:'PC'}, q]); }); }); return m; }
 const activeSquads = () => Object.keys(allHolders()).filter(isSquad).map(hName);
 // Holder input: type a person, or tap a squad chip (adds "Squad: ")
 function holderField(attr, val, ph){
@@ -1130,7 +1132,8 @@ squads(){
   hs.map(h=>{ const its=H[h], n=its.reduce((a,[,q])=>a+q,0);
     return `<div class="sqcard"><div class="sqhead">${isSquad(h)?'<span class="sqtag">Squad</span>':'<span class="sqtag" style="background:#5b6470">Person</span>'}<b>${esc(hName(h))}</b><span class="muted" style="margin-left:auto;font-weight:700">${n} out</span></div>
       ${its.map(([i,q])=>`<div class="sqitem">${ctabSlim(i)}<div style="flex:1"><div class="nm">${isKit(i)?'<span class="kittag">KIT</span>':''}${esc(i.item)} <span class="muted">×${q}</span></div><div class="meta">${esc(i.loc)}</div></div>
-        ${S.apiv>=3?`<button class="btn" data-mv="${esc(h)}" data-mvi="${i.id}" style="padding:8px 11px">Move</button>`:''}<button class="btn primary" data-ci="${esc(h)}" data-cii="${i.id}" style="padding:8px 11px">Check in</button>${canCost()?`<button class="btn" data-fx="${esc(h)}" data-fxi="${i.id}" style="padding:8px 11px" title="Already back on the truck – fix record">Fix record</button>`:''}</div>`).join('')}
+        ${i.piece? `<button class="btn primary" data-cip="${i.id}" data-ciph="${esc(h)}" style="padding:8px 11px">Check in</button>${canCost()?`<button class="btn" data-fx="${esc(h)}" data-fxi="${i.id}" data-fxp="${esc(i.piece)}" style="padding:8px 11px" title="Already back on the truck – fix record">Fix record</button>`:''}`
+        : `${S.apiv>=3?`<button class="btn" data-mv="${esc(h)}" data-mvi="${i.id}" style="padding:8px 11px">Move</button>`:''}<button class="btn primary" data-ci="${esc(h)}" data-cii="${i.id}" style="padding:8px 11px">Check in</button>${canCost()?`<button class="btn" data-fx="${esc(h)}" data-fxi="${i.id}" style="padding:8px 11px" title="Already back on the truck – fix record">Fix record</button>`:''}`}</div>`).join('')}
     </div>`; }).join('')}`;
 },
 cuts(){
@@ -1161,7 +1164,7 @@ history(){
   const evs=histEvents(R.all, Hs.tab);
   const e=Hs.ev && histEvents(R.all,'Incident').concat(histEvents(R.all,'Training')).find(x=>x.key===Hs.ev);
   if(e){ const pm=priceMap(), H=e.H, ids=id=>S.items.find(i=>i.id===id);
-    const nm=id=>{ const it=ids(id); return it?it.item:(e.rows.find(l=>l.id===id)||{}).item||id; };
+    const nm=id=>{ const [base,pc]=String(id).split('|'), it=ids(base), n=it?it.item:(e.rows.find(l=>l.id===base)||{}).item||base; return pc? String(n).split(' › ')[0]+' › '+pc : n; };
     const hl=Object.keys(H.iss).sort((a,b)=>(isSquad(b)-isSquad(a))||hName(a).localeCompare(hName(b)));
     const used=(()=>{ const agg={}; e.rows.forEach(l=>{ const s={USED:1,REPLACE:1,RETURNED:-1}[l.action]; if(!s||noCharge(l)) return; const k=rid(l); const a=agg[k]||(agg[k]={item:itemName(l),n:0}); a.n+=s*(Number(l.qty)||0); });
       return Object.entries(agg).filter(([,a])=>a.n>0).map(([k,a])=>{ const p=pm[k]||{}; return {...a, unit:p.unit||'', cost:p.price!=null&&p.price!==''?a.n*Number(p.price):null}; }); })();
@@ -1709,7 +1712,7 @@ function openShoreBuilder(){
 
 // ---------- History: one incident / training, entry by entry ----------
 function evHolders(rows){ const iss={}, back={}, out={}, mv={}; const add=(o,h,id,q)=>{ (o[h]=o[h]||{}); o[h][id]=(o[h][id]||0)+q; };
-  rows.slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts)).forEach(l=>{ const q=Number(l.qty)||0, n=l.notes||'';
+  rows.slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts)).forEach(l0=>{ const pcK=pieceOf(l0), l=pcK?{...l0, id:l0.id+'|'+pcK, notes:String(l0.notes||'').replace(/^Kit piece: [^·]+( · )?/,'')}:l0, q=Number(l.qty)||0, n=l.notes||'';
     const i=/Issued to: ([^·|]+)/.exec(n), r=/Returned by: ([^·|]+)/.exec(n), tr=/^From: (.+?) · To: (.+?)(?: · |$)/.exec(n);
     if(l.action==='USED'&&i){ const h=i[1].trim(); add(iss,h,l.id,q); add(out,h,l.id,q); }
     if(l.action==='RETURNED'&&r){ const h=r[1].trim(); add(back,h,l.id,q); add(out,h,l.id,-q); }
@@ -1871,7 +1874,7 @@ const isOut = i => (Number(i.full)>0 && Number(i.onHand)<Number(i.full)) || kitH
 const outCount = i => Math.max(Math.max(0,(Number(i.full)||0)-(Number(i.onHand)||0)), kitHolders(i.id).reduce((a,[,q])=>a+q,0));
 /* who currently has kits out, from the log (Issued to / Returned by in notes) */
 function kitHolders(id){
-  const m={}; S.log.filter(l=>l.id===id).slice().reverse().forEach(l=>{
+  const m={}; S.log.filter(l=>l.id===id).slice().reverse().forEach(l=>{ if(pieceOf(l)) return;   // pieces pulled from a kit are tracked by pieceHolders
     const iss=/Issued to: ([^·|]+)/.exec(l.notes||''), ret=/Returned by: ([^·|]+)/.exec(l.notes||'');
     if(l.action==='USED'&&iss){ const n=iss[1].trim(); m[n]=(m[n]||0)+Number(l.qty||0); }
     if(l.action==='RETURNED'&&ret){ const n=ret[1].trim(); m[n]=Math.max(0,(m[n]||0)-Number(l.qty||0)); }
@@ -1896,6 +1899,25 @@ const kitMissTxt = arr => arr.map(([n,q])=>n+' ×'+q).join(', ');
 // Single pieces pulled from a kit (logged with notes "Kit piece: <name>"); a full kit check resets the count
 const pieceOf = l => { const m=/^Kit piece: (.+?)(?: · |$)/.exec(l.notes||''); return m? m[1] : null; };
 const rid = l => { const p=pieceOf(l); return p? l.id+'|'+p : l.id; };
+/* Kit pieces assigned to a person or squad: Pull with "Issued to", cleared by Put back "Returned by" or an admin record fix */
+function pieceHolders(i){ const m={}, key=(h,pc)=>h+'\u0001'+pc;
+  S.log.filter(l=>l.id===i.id).slice().reverse().forEach(l=>{ const pc=pieceOf(l); if(!pc) return; const n=l.notes||'', q=Number(l.qty)||0;
+    const iss=/Issued to: ([^·|]+)/.exec(n), ret=/Returned by: ([^·|]+)/.exec(n), tr=/From: (.+?) · To: (.+?)(?: · |$)/.exec(n);
+    if(l.action==='USED'&&iss){ const k=key(iss[1].trim(),pc); m[k]=(m[k]||0)+q; }
+    if(l.action==='RETURNED'&&ret){ const k=key(ret[1].trim(),pc); m[k]=Math.max(0,(m[k]||0)-q); }
+    if(l.action==='TRANSFER'&&tr){ const a=key(tr[1].trim(),pc), mv=Math.min(q,m[a]||0); m[a]=(m[a]||0)-mv; if(tr[2].trim()!==BACK_ON_TRUCK){ const b=key(tr[2].trim(),pc); m[b]=(m[b]||0)+mv; } } });
+  return Object.entries(m).filter(([,q])=>q>0).map(([k,q])=>{ const [h,pc]=k.split('\u0001'); return [h,pc,q]; }); }
+/* Kit screen: what each piece action can do – Pull (what's in the kit), Put back (from a chosen holder, or pieces pulled
+   without a name), Restock (pieces used up without a name). needWho: pieces are assigned, so Put back must say who. */
+function kitPieceState(i, act, from){
+  const out=Object.fromEntries(pieceOut(i)), mis=Object.fromEntries(kitMissing(i)), kits=Math.max(0,Number(i.onHand)||0), H=pieceHolders(i), asg={}, tot={};
+  H.forEach(([h,pc,q])=>{ asg[pc]=(asg[pc]||0)+q; tot[h]=(tot[h]||0)+q; });
+  const free=k=>Math.max(0,(out[k.n]||0)-(asg[k.n]||0)), freeTot=i.kit.reduce((a,k)=>a+free(k),0), needWho=act==='PRET'&&H.length>0;
+  const max = act==='PUSE' ? (k=>Math.max(0,(Number(k.q)||1)*kits-(out[k.n]||0)-(mis[k.n]||0)))
+    : act==='PRST' ? free : !needWho ? (k=>out[k.n]||0) : from===undefined ? (()=>0) : from==='' ? free
+    : (k=>((H.find(([h,pc])=>h===from&&pc===k.n)||[])[2]||0));
+  return {kits, H, tot, freeTot, needWho, max, list: act==='PUSE'? i.kit : i.kit.filter(k=>max(k)>0)};
+}
 function pieceOut(i){ let m={};
   S.log.filter(l=>l.id===i.id).slice().reverse().forEach(l=>{
     if(l.action==='COUNT' && /^Kit check/.test(l.notes||'')){ m={}; return; }
@@ -2058,9 +2080,11 @@ function closeWizard(e){ if(!e) return; let step=1, a1=false, a2=false, note='';
   draw(); }
 /* Admin record fix: gear already back on the truck but checked in without the holder's name.
    Saved as TRANSFER to BACK_ON_TRUCK – clears the holder, On Hand and costs unchanged. */
-function fixRecord(id, from){
+function fixRecord(id, from, piece){
   if(!canCost()) return;
-  const i=S.items.find(x=>x.id===id); if(!i) return; const have=Object.fromEntries(kitHolders(id))[from]||0; if(!have) return;
+  const i0=S.items.find(x=>x.id===id); if(!i0) return;
+  const have = piece ? ((pieceHolders(i0).find(([h,pc])=>h===from&&pc===piece)||[])[2]||0) : (Object.fromEntries(kitHolders(id))[from]||0); if(!have) return;
+  const i = piece ? {...i0, item:i0.item+' › '+piece} : i0;
   let q=have, why='';
   const draw=()=>openSheet(`<h3>Fix record</h3><p class="sub">Take <b>${q} × ${esc(i.item)}</b> off <b>${esc(hLabel(from))}</b>’s list. Use this when it’s already back on the truck but was checked in without their name. On Hand doesn’t change.</p>
     <div class="row" style="margin-top:10px"><span class="muted">How many (has ${have})</span><div class="stepper" style="margin-left:auto"><button id="fxDec" ${q>1?'':'disabled'}>−</button><input id="fxQ" inputmode="numeric" value="${q}"><button id="fxInc" ${q<have?'':'disabled'}>+</button></div></div>
@@ -2071,7 +2095,8 @@ function fixRecord(id, from){
     $('#fxDec').onclick=()=>{ keep(); q=Math.max(1,q-1); draw(); }; $('#fxInc').onclick=()=>{ keep(); q=Math.min(have,q+1); draw(); }; $('#fxQ').onchange=()=>{ keep(); draw(); };
     $('#fxSave').onclick=async()=>{ keep(); const r=why.trim(); if(!r||!canCost()) return;
       const src=S.log.find(l=>l.id===id && l.kind && ['USED','TRANSFER'].includes(l.action) && (l.notes||'').includes(from));
-      const ok=await submit({action:'TRANSFER', lines:[{id, qty:q, note:`From: ${from} · To: ${BACK_ON_TRUCK} · Record fix: ${r}`}], kind:src?src.kind:'', details:src?src.details:'', incident:src?src.incident:'', notes:''});
+      const ln={id, qty:q, note:`From: ${from} · To: ${BACK_ON_TRUCK} · Record fix: ${r}`}; if(piece) ln.piece=piece;
+      const ok=await submit({action:'TRANSFER', lines:[ln], kind:src?src.kind:'', details:src?src.details:'', incident:src?src.incident:'', notes:''});
       if(ok){ closeSheet(); toast(`Record fixed – ${i.item} off ${hLabel(from)}’s list`); } };
   });
   draw();
@@ -2096,7 +2121,10 @@ function moveGear(id, from){
 }
 function itemSheet(id, opt){
   const i=S.items.find(x=>x.id===id); if(!i) return;
-  const st=linkCtx({action:(opt&&opt.action)||'USED'}); let qty=1, note='', who='', missing=new Set(), kOpen=new Set(), rOpen=new Set(), ck={}, iss=[''], ret=null, rk={}, pq={}, pOpen=new Set(), rq={}, plain=false;
+  // kits open on Pull pieces; kits the truck carries several of (Tool Belts) are mostly issued whole, so they open on Issue
+  const st=linkCtx({action:(opt&&opt.action)||(isKit(i)&&!(Number(i.full)>1)?'PUSE':'USED')});
+  let pfrom=(opt&&opt.from!==undefined)?opt.from:undefined, pwho='', kmore=false;
+  const kmoreOpen=()=>kmore||['USED','RETURNED','REPLACE','RESTOCKED','KCHK'].includes(st.action); let qty=1, note='', who='', missing=new Set(), kOpen=new Set(), rOpen=new Set(), ck={}, iss=[''], ret=null, rk={}, pq={}, pOpen=new Set(), rq={}, plain=false;
   if(opt&&opt.ret&&isKit(i)) ret=opt.ret;
   const kit=isKit(i), names=[...new Set(S.crew.map(c=>c.name))];
   const hist=S.log.filter(l=>l.id===id).slice(0,5);
@@ -2106,7 +2134,7 @@ function itemSheet(id, opt){
       <div class="tile"><b>${i.onHand??'—'}</b><span>On hand</span></div><div class="tile"><b>${i.full??'TBD'}</b><span>Full load</span></div>
       <div class="tile"><b>${need(i)}</b><span>Short</span></div></div>
     ${i.notes?`<p class="sub" style="margin-top:10px">${esc(i.notes)}</p>`:''}
-    ${kit?(()=>{ const vals=Object.values(ck), nk=vals.filter(v=>v!=='ok').reduce((a,b)=>a+b,0), done=i.kit.filter(k=>ck[k.n]!==undefined).length, cur=kitMissing(i), lk=lastKitCheck(i.id);
+    ${kit&&st.action==='KCHK'?(()=>{ const vals=Object.values(ck), nk=vals.filter(v=>v!=='ok').reduce((a,b)=>a+b,0), done=i.kit.filter(k=>ck[k.n]!==undefined).length, cur=kitMissing(i), lk=lastKitCheck(i.id);
       return kitHead(i)+`
       <div class="kitlist">
         <div class="kh"><span class="muted" style="font-size:12px;flex:1">Tap <b style="color:#1f7a3a">✓</b> if it's there or <b style="color:#9b1c13">✕</b> if it's not</span><span class="muted" style="font-size:12px;font-weight:700">${done}/${i.kit.length}</span></div>
@@ -2119,13 +2147,13 @@ function itemSheet(id, opt){
       ${done?`<button class="btn ${done===i.kit.length?'primary':''} block" id="kSave" style="margin-top:8px" ${done<i.kit.length?'disabled':''}>${done<i.kit.length?`Mark every piece to save (${done}/${i.kit.length})`:nk?`Save kit check · ${nk} piece${nk>1?'s':''} missing`:'Save kit check · all there'}</button>`:''}
       ${cur.length?`<p class="sub" style="margin-top:8px;color:#9b1c13"><b>Missing now:</b> ${esc(kitMissTxt(cur))}</p>`:''}
       ${lk?`<p class="muted" style="font-size:12px;margin-top:4px">Last kit check ${esc(fmtTime(lk.ts))} by ${esc(lk.name)}</p>`:''}`; })()+`
-`:''}
+`:kit?kitHead(i)+`<p class="sub kitline">${esc(i.kit.map(k=>k.n+' '+((Number(k.q)||1)*Math.max(0,Number(i.onHand)||0)-(Object.fromEntries(pieceOut(i))[k.n]||0))).join(' · '))}</p>`:''}
     ${(()=>{ const kh=kitHolders(i.id); return kh.length?`<p class="sub" style="margin-top:8px">Out with: <b>${esc(kh.map(([n,q])=>hLabel(n)+(q>1?' ('+q+')':'')).join(', '))}</b></p>`:''; })()}
     <label class="f">Log</label>
-    ${kit?`<div class="muted" style="font-size:12.5px;font-weight:700;margin:-2px 0 6px">Whole kit</div>`:''}
-    <div class="seg">${['USED','RETURNED','REPLACE','RESTOCKED'].map(a=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${kit&&a==='USED'?'Issue':kit&&a==='RETURNED'?'Check in':ACTION_LABEL[a]}</button>`).join('')}</div>
-    ${kit&&S.apiv>=2?`<div class="muted" style="font-size:12.5px;font-weight:700;margin:12px 0 6px">Just some pieces</div>
-    <div class="seg">${[['PUSE','Pull pieces from kit'],['PRET','Put pieces back']].map(([a,l])=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${l}</button>`).join('')}</div>`:''}
+    ${kit?`<div class="seg kitacts">${[['PUSE','Pull pieces'],['PRET','Put back'],['PRST','Restock']].map(([a,l])=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${l}</button>`).join('')}</div>
+      <button class="btn sm kmorebtn" id="kMore" type="button">${kmoreOpen()?'Less ▴':'More ▸ whole kit · check contents'}</button>
+      ${kmoreOpen()?`<div class="seg kitmore">${[['USED','Issue whole kit'],['RETURNED','Check in whole kit'],['REPLACE','Damaged / OOS'],['RESTOCKED','Restock whole kit'],['KCHK','Check kit contents']].map(([a,l])=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${l}</button>`).join('')}</div>`:''}`
+    : `<div class="seg">${['USED','RETURNED','REPLACE','RESTOCKED'].map(a=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${ACTION_LABEL[a]}</button>`).join('')}</div>`}
     ${kit&&st.action==='USED'?(()=>{ const avail=i.onHand??0;
       return `<label class="f">Issued to – a person or a squad (one ${esc(i.item.toLowerCase())} each)</label>
       ${iss.map((n,x)=>`<div class="row" style="gap:6px;margin-bottom:6px"><input class="in" data-iss="${x}" list="holderNames" placeholder="${x?'Another person or squad':'Start typing a name, or tap a squad'}" value="${esc(n)}" autocomplete="off" style="margin:0;flex:1">
@@ -2146,17 +2174,20 @@ function itemSheet(id, opt){
               <button class="kc ${rk[k.n]==='ok'?'on':''}" data-rc="${x}" aria-label="${esc(k.n)} is there">✓</button><button class="kx ${rk[k.n]==='x'?'on':''}" data-rx="${x}" aria-label="${esc(k.n)} missing">✕</button></div>`,rOpen,k=>rk[k.n],'rsk')}</div>
             <div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="retCancel" style="flex:1">Cancel</button><button class="btn ${all?'primary':''}" id="retOk" style="flex:2" ${all?'':'disabled'}>${all?'Confirm check-in'+(i.kit.some(k=>rk[k.n]==='x')?` · ${i.kit.filter(k=>rk[k.n]==='x').length} missing`:''):`Check every piece (${done}/${i.kit.length})`}</button></div>`; })():''}
         </div>`).join('') : `<div class="empty" style="padding:14px">No ${esc(i.item.toLowerCase())}s are checked out right now.</div>`}`; })()
-    : kit&&(st.action==='PUSE'||st.action==='PRET')?(()=>{ const use=st.action==='PUSE', out=Object.fromEntries(pieceOut(i)), mis=Object.fromEntries(kitMissing(i)), kits=Math.max(0,Number(i.onHand)||0);
-      const max=k=> use? Math.max(0,(Number(k.q)||1)*kits-(out[k.n]||0)-(mis[k.n]||0)) : (out[k.n]||0);
-      const list=use? i.kit : i.kit.filter(k=>out[k.n]>0), tot=Object.values(pq).reduce((a,b)=>a+b,0);
-      if(use&&!kits) return `<div class="empty" style="padding:14px;margin-top:10px">The ${esc(i.item)} isn't on the truck right now, so there are no pieces to pull.</div>`;
-      if(!use&&!list.length) return `<div class="empty" style="padding:14px;margin-top:10px">No pieces are out of this kit right now.</div>`;
-      return `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">${use?'Set how many of each piece were pulled out. The kit stays on the truck.':'Set how many of each piece came back to the kit.'}</p>
-      <div class="kitlist" style="margin-top:0">${kitBody(list,(k)=>{ const x=i.kit.indexOf(k), v=pq[k.n]||0, m=max(k);
-        return `<div class="kr pcrow ${v?'on':''}"><span class="nm" style="flex:1">${esc(k.n)}<span class="pcav">${use?`${m} available in kit`:`${m} out`}</span></span>
-          <div class="stepper"><button data-pm="${x}" ${v?'':'disabled'}>−</button><input data-pv="${x}" inputmode="numeric" value="${v}"><button data-pp="${x}" ${v<m?'':'disabled'}>+</button></div></div>`; },pOpen,k=>pq[k.n]?'ok':undefined,'psk')}</div>
-      <label class="f">${st.action==='REPLACE'?'What’s wrong with it <span style="color:var(--miss)">(required)</span>':'Notes (optional)'}</label><input class="in" id="sNote" value="${esc(note)}" placeholder="${st.action==='REPLACE'?'What’s damaged or why it’s out of service':''}">
-      <div style="height:12px"></div><button class="btn primary block" id="pSave" ${tot?'':'disabled'}>${tot?`${use?'Log':'Put back'} ${tot} piece${tot>1?'s':''}${use?' pulled from kit':' into kit'}`:'Pick at least one piece'}</button>`; })()
+    : kit&&['PUSE','PRET','PRST'].includes(st.action)?(()=>{ const use=st.action==='PUSE', rst=st.action==='PRST', P=kitPieceState(i,st.action,pfrom), tot=Object.values(pq).reduce((a,b)=>a+b,0), wait=P.needWho&&pfrom===undefined;
+      if(use&&!P.kits) return `<div class="empty" style="padding:14px;margin-top:10px">The ${esc(i.item)} isn't on the truck right now, so there are no pieces to pull.</div>`;
+      if(!P.needWho&&!P.list.length) return `<div class="empty" style="padding:14px;margin-top:10px">${rst?'Nothing to restock – no pieces are out of this kit.':'No pieces are out of this kit right now.'}</div>`;
+      const list=wait?[]:P.list, who=P.needWho?`<label class="f">Who brought them back? <span style="color:var(--miss)">(required)</span></label><div class="whoback" style="margin:0 0 10px">${Object.entries(P.tot).map(([h,n])=>`<button class="chip ${pfrom===h?'on':''}" data-pfrom="${esc(h)}">${esc(hLabel(h))} · ${n} pcs</button>`).join('')}${P.freeTot?`<button class="chip ${pfrom===''?'on':''}" data-pfrom="">Not assigned · ${P.freeTot} pcs</button>`:''}</div>`:'';
+      return `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">${use?'How many of each piece were pulled out. The kit stays on the truck.':rst?'New pieces put into the kit to replace ones used up.':'How many of each piece went back into the kit.'}</p>${who}
+      ${list.length?`<div class="kitlist" style="margin-top:0">${kitBody(list,(k)=>{ const x=i.kit.indexOf(k), v=pq[k.n]||0, m=P.max(k);
+        return `<div class="kr pcrow ${v?'on':''}"><span class="nm" style="flex:1">${esc(k.n)}<span class="pcav">${use?`${m} in kit`:rst?`${m} to restock`:`${m} out`}</span></span>
+          <div class="stepper"><button data-pm="${x}" ${v?'':'disabled'}>−</button><input data-pv="${x}" inputmode="numeric" value="${v}"><button data-pp="${x}" ${v<m?'':'disabled'}>+</button></div></div>`; },pOpen,k=>pq[k.n]?'ok':undefined,'psk')}</div>`:''}
+      ${use?`<label class="f">Assign to <span class="muted" style="text-transform:none;font-weight:500">– optional: a person or squad, so they come back</span></label>
+        <input class="in" id="pWho" list="holderNames" placeholder="Start typing a name, or tap a squad" value="${esc(pwho)}">
+        <div class="sqchips">${[...new Set([...activeSquads(),...SQUAD_PRESETS])].map(sq=>`<button type="button" class="chip sm ${normHolder(pwho)==='Squad: '+sq?'on':''}" data-pwq="${esc(sq)}">${esc(sq)}</button>`).join('')}</div>${holderList()}`:''}
+      <label class="f">Notes (optional)</label><input class="in" id="sNote" value="${esc(note)}">
+      <div style="height:12px"></div><button class="btn primary block" id="pSave" ${tot&&!wait?'':'disabled'}>${wait?'Pick who brought them back':tot?`${use?'Pull':rst?'Restock':'Put back'} ${tot} piece${tot>1?'s':''}${use&&normHolder(pwho)?' → '+esc(hLabel(normHolder(pwho))):''}`:'Pick at least one piece'}</button>`; })()
+    : kit&&st.action==='KCHK'? ''
     : !kit&&st.action==='RETURNED'&&kitHolders(i.id).length&&!plain?`<label class="f">Check in from</label>
       ${kitHolders(i.id).map(([h,q])=>{ const v=Math.min(rq[h]??q,q); return `<div class="holdcard"><div class="row"><b style="flex:1">${isSquad(h)?'<span class="sqtag">Squad</span>'+esc(hName(h)):esc(h)} <span class="muted" style="font-weight:600">has ${q}</span></b>
         <div class="stepper"><button data-hrm="${esc(h)}" ${v>1?'':'disabled'}>−</button><input data-hrv="${esc(h)}" inputmode="numeric" value="${v}"><button data-hrp="${esc(h)}" ${v<q?'':'disabled'}>+</button></div></div>
@@ -2214,7 +2245,8 @@ function itemSheet(id, opt){
       const ks=$('#kSave'); if(ks) ks.onclick=()=>saveCheck(false);
       document.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{ const n=i.kit[+b.dataset.pc].n; missing.has(n)?missing.delete(n):missing.add(n); b.classList.toggle('on');
         const r=$('#retOk'); if(r) r.textContent='Confirm check-in'+(missing.size?` · ${missing.size} missing`:''); });
-      document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>{ keep(); if(st.action!==b.dataset.sa){ pq={}; plain=false; } st.action=b.dataset.sa; draw(); });
+      document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>{ keep(); if(st.action!==b.dataset.sa){ pq={}; plain=false; pfrom=undefined; } st.action=b.dataset.sa; draw(); });
+      { const km=$('#kMore'); if(km) km.onclick=()=>{ keep(); kmore=!kmoreOpen(); if(!kmore && ['USED','RETURNED','REPLACE','RESTOCKED','KCHK'].includes(st.action)) st.action='PUSE'; draw(); }; }
       // issue-to field on a plain item
       bindHolderChips(()=>{ keep(); draw(); const w=$('#sWho'); if(w&&/: $/.test(w.value)){ w.focus(); w.setSelectionRange(w.value.length,w.value.length); } });
       const sw=$('#sWho'); if(sw) sw.onchange=()=>{ keep(); draw(); };
@@ -2233,19 +2265,24 @@ function itemSheet(id, opt){
           const ok=await submit({action:'RETURNED', lines:[{id, qty:q, note:'Returned by: '+h}], incident:kind==='Incident'?(incident||'').trim():'', details:(details||'').trim(), notes:'', kind});
           if(ok){ closeSheet(); toast(`Checked in ${q} × ${i.item} from ${hLabel(h)}`); } }); }
       // pieces pulled from / put back into the kit
-      { const use=st.action==='PUSE', out=Object.fromEntries(pieceOut(i)), mis=Object.fromEntries(kitMissing(i)), kits=Math.max(0,Number(i.onHand)||0);
-        const max=k=> use? Math.max(0,(Number(k.q)||1)*kits-(out[k.n]||0)-(mis[k.n]||0)) : (out[k.n]||0);
+      { const use=st.action==='PUSE', rst=st.action==='PRST', P=kitPieceState(i,st.action,pfrom), max=P.max;
+        document.querySelectorAll('[data-pfrom]').forEach(b=>b.onclick=()=>{ keep(); pfrom=b.dataset.pfrom; pq={}; draw(); });
+        const pw=$('#pWho'); if(pw) pw.oninput=()=>{ pwho=pw.value; const b=$('#pSave'), h=normHolder(pwho), t=Object.values(pq).reduce((a,c)=>a+c,0); if(b&&t) b.textContent=`Pull ${t} piece${t>1?'s':''}${h?' → '+hLabel(h):''}`; };
+        document.querySelectorAll('[data-pwq]').forEach(b=>b.onclick=()=>{ keep(); pwho = normHolder(pwho)==='Squad: '+b.dataset.pwq ? '' : 'Squad: '+b.dataset.pwq; draw(); });
         const setq=(x,v)=>{ keep(); const k=i.kit[x]; v=Math.max(0,Math.min(max(k),Number(v)||0)); if(v) pq[k.n]=v; else delete pq[k.n]; draw(); };
         document.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>setq(+b.dataset.pp,(pq[i.kit[+b.dataset.pp].n]||0)+1));
         document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>setq(+b.dataset.pm,(pq[i.kit[+b.dataset.pm].n]||0)-1));
         document.querySelectorAll('[data-pv]').forEach(n=>n.onchange=()=>setq(+n.dataset.pv,n.value));
         document.querySelectorAll('[data-psk]').forEach(b=>b.onclick=()=>{ keep(); const g=b.dataset.psk; pOpen.has(g)?pOpen.delete(g):pOpen.add(g); draw(); });
         const ps=$('#pSave'); if(ps) ps.onclick=async()=>{ keep(); const ent=Object.entries(pq).filter(([,q])=>q>0); if(!ent.length) return;
+          if(P.needWho && pfrom===undefined){ toast('Pick who brought them back'); return; }
           let kind=st.kind, details=st.details, incident=st.incident;
-          if(!ctxReady()){ const src=!use && S.log.find(l=>l.id===id && l.action==='USED' && pieceOf(l) && l.kind);
+          if(!rst && !ctxReady()){ const src=!use && S.log.find(l=>l.id===id && l.action==='USED' && pieceOf(l) && l.kind);
             if(src){ kind=src.kind; details=src.details; incident=src.incident; } else { needCtx(); return; } }
-          const ok=await submit({action:use?'USED':'RETURNED', lines:ent.map(([n,q])=>({id, qty:q, piece:n, note:note.trim()})), incident:kind==='Incident'?(incident||'').trim():'', details:(details||'').trim(), notes:'', kind});
-          if(ok){ const n=ent.reduce((a,[,q])=>a+q,0); pq={}; closeSheet(); toast(use?`Logged ${n} piece${n>1?'s':''} pulled from ${i.item}`:`Put ${n} piece${n>1?'s':''} back in ${i.item}`); } };
+          const h=normHolder(pwho), tag = use&&h ? 'Issued to: '+h : (!use&&!rst&&pfrom) ? 'Returned by: '+pfrom : '';
+          const nt=[tag, note.trim()].filter(Boolean).join(' · ');
+          const ok=await submit({action:use?'USED':rst?'RESTOCKED':'RETURNED', lines:ent.map(([n,q])=>({id, qty:q, piece:n, note:nt})), incident:!rst&&kind==='Incident'?(incident||'').trim():'', details:rst?'':(details||'').trim(), notes:'', kind:rst?'':kind});
+          if(ok){ const n=ent.reduce((a,[,q])=>a+q,0); pq={}; closeSheet(); toast(use?`Pulled ${n} piece${n>1?'s':''} from ${i.item}${h?' → '+hLabel(h):''}`:rst?`Restocked ${n} piece${n>1?'s':''} in ${i.item}`:`Put ${n} piece${n>1?'s':''} back in ${i.item}`); } };
       }
       if(!$('#sSave')) return;
       $('#sDec').onclick=()=>{ $('#sQty').value=Math.max(0,(Number($('#sQty').value)||0)-1); };
@@ -2334,7 +2371,8 @@ history(){
 squads(){
   document.querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cii,{action:'RETURNED', ret:b.dataset.ci}));
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveGear(b.dataset.mvi, b.dataset.mv));
-  document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>fixRecord(b.dataset.fxi, b.dataset.fx));
+  document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>fixRecord(b.dataset.fxi, b.dataset.fx, b.dataset.fxp||''));
+  document.querySelectorAll('[data-cip]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cip,{action:'PRET', from:b.dataset.ciph}));
 },
 home(){ document.querySelectorAll('[data-go]').forEach(c=>c.onclick=()=>go(c.dataset.go)); { const s=$('#ovShore'); if(s) s.onclick=()=>openShoreBuilder(); }
   document.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{ S.inv={q:'',cat:'All',st:b.dataset.tile}; go('inventory'); }); },

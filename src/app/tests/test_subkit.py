@@ -10,6 +10,7 @@ async def main():
         await pg.evaluate("go('inventory')"); await pg.evaluate("S.items.forEach(i=>secState[i.loc]=true); render()")
         pk = await pg.evaluate("S.items.find(x=>x.item.startsWith('USAR Packout #2')).id")
         await pg.click(f'[data-item="{pk}"]'); await pg.wait_for_timeout(300)
+        await pg.click('#kMore'); await pg.click('.kitmore [data-sa="KCHK"]'); await pg.wait_for_timeout(300)   # contents check is under More
         print("set:", await pg.evaluate("(()=>{const s=$(\"#sheet\");s.scrollTop=120;return [s.scrollTop,s.scrollHeight,s.clientHeight]})()"))
         await pg.screenshot(path="s_sub_closed.png")
         await pg.evaluate("document.querySelector('[data-sk]').click()"); await pg.wait_for_timeout(200)

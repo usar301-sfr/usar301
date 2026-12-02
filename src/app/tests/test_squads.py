@@ -20,6 +20,7 @@ async def main():
         # kit issue to squad
         ak = await pg.evaluate("S.items.find(x=>x.item==='Airbag Kit').id")
         await pg.click(f'[data-item="{ak}"]'); await pg.wait_for_timeout(300)
+        await pg.click('#kMore'); await pg.click('.kitmore [data-sa="USED"]'); await pg.wait_for_timeout(200)   # whole-kit Issue is under More
         await pg.click('[data-isq="Interior Shoring"]'); await pg.wait_for_timeout(200)
         await pg.click('#issSave'); await pg.wait_for_timeout(500)
         print("row:", F(await pg.inner_text(f'[data-item="{cs}"]')))
