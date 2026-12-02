@@ -47,6 +47,7 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
 .navcard{cursor:pointer}
+.whoback{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px;padding:8px 10px;background:#fff7e6;border:1px solid #f0d49a;border-radius:10px}.whoback span{font-weight:800;font-size:13px;color:#7a4b00;width:100%}.whoback .chip{margin:0}
 .obb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:10px 14px;background:#e8f1fb;border-bottom:1px solid #b9d3ee;color:#123a63;font-weight:700;font-size:14px}.obb span{flex:1;min-width:180px}.obb.bad{background:#fdecec;border-color:#f1b5b5;color:#7f1d1d}.obb .btn{padding:7px 12px}
 .a.PEND{background:#e8f1fb;color:#123a63}.logrow.pend{border-style:dashed}
 .outn{color:#9a3412}
@@ -925,7 +926,8 @@ quick(){
   ${filt&&!list.length&&!q?'<div class="empty">✓ Nothing is out – everything’s on the truck.</div>':''}
   ${list.map(i=>`<div class="item" style="cursor:default">${ctabSlim(i)}<div><div class="nm">${esc(i.item)}</div>
      <div class="meta">${filt&&isOut(i)?`<b class="outn">${outCount(i)} out</b> · `:''}${cword(i)}${esc(i.loc)} · On hand ${i.onHand??'—'}${i.full!=null?' / '+i.full:''} ${esc(i.unit)}</div></div>
-     <div class="stepper" style="margin-left:auto"><button data-dec="${i.id}">−</button><input inputmode="numeric" data-qty="${i.id}" value="${Q.qty[i.id]||''}" placeholder="0"><button data-inc="${i.id}">+</button></div></div>`).join('')}
+     <div class="stepper" style="margin-left:auto"><button data-dec="${i.id}">−</button><input inputmode="numeric" data-qty="${i.id}" value="${Q.qty[i.id]||''}" placeholder="0"><button data-inc="${i.id}">+</button></div></div>${Q.action==='RETURNED'&&kitHolders(i.id).length?(()=>{ const f=(Q.from||{})[i.id], room=plainRoom(i);
+       return `<div class="whoback"><span>Who brought it back?</span>${kitHolders(i.id).map(([h,q])=>`<button class="chip ${f===h?'on':''}" data-qfrom="${i.id}" data-h="${esc(h)}">${esc(hLabel(h))} · has ${q}</button>`).join('')}${room?`<button class="chip ${f===''?'on':''}" data-qfrom="${i.id}" data-h="">Not issued to anyone · ${room}</button>`:''}</div>`; })():''}`).join('')}
   ${Q.action!=='USED'?`<button class="btn block" id="qAll" style="margin-top:8px">${filt?'Show all items':'Show only items that are out'}</button>`:''}
   <div style="height:12px"></div>
   <button class="btn primary block" id="qSave" ${picked.length?'':'disabled'}>Save ${picked.length? picked.length+' item'+(picked.length>1?'s':'') : ''} as ${ACTION_LABEL[Q.action]}</button>`;
@@ -1532,6 +1534,10 @@ function replWaiting(){
     const open=ws.filter(w=>w.rem>0); if(!open.length) return; items++; open.forEach(w=>rem.set(w.l,w.rem)); });
   return { rem, items, rows:[...rem.keys()].map(l=>({l})).sort((a,b)=>new Date(b.l.ts)-new Date(a.l.ts)) };
 }
+/* Returns: when someone has an item issued, a return must say who brought it back. "Not issued to anyone" only covers
+   what went out without being issued (used in a shore, etc.): out − issued. */
+const issuedQty = id => kitHolders(id).reduce((a,[,q])=>a+q,0);
+const plainRoom = i => Math.max(0, (Number(i.full)||0) - (Number(i.onHand)||0) - issuedQty(i.id));
 /* "Out" = below the full load, or issued to someone (Log Items shows only these for Returned / Needs replacing / Restocked) */
 const isOut = i => (Number(i.full)>0 && Number(i.onHand)<Number(i.full)) || kitHolders(i.id).length>0;
 const outCount = i => Math.max(Math.max(0,(Number(i.full)||0)-(Number(i.onHand)||0)), kitHolders(i.id).reduce((a,[,q])=>a+q,0));
@@ -1827,7 +1833,7 @@ function itemSheet(id, opt){
       ${kitHolders(i.id).map(([h,q])=>{ const v=Math.min(rq[h]??q,q); return `<div class="holdcard"><div class="row"><b style="flex:1">${isSquad(h)?'<span class="sqtag">Squad</span>'+esc(hName(h)):esc(h)} <span class="muted" style="font-weight:600">has ${q}</span></b>
         <div class="stepper"><button data-hrm="${esc(h)}" ${v>1?'':'disabled'}>−</button><input data-hrv="${esc(h)}" inputmode="numeric" value="${v}"><button data-hrp="${esc(h)}" ${v<q?'':'disabled'}>+</button></div></div>
         <button class="btn primary block" data-hret="${esc(h)}" style="margin-top:8px">Check in ${v} from ${esc(hName(h))}</button>${canCost()?`<button class="btn block" data-hfx="${esc(h)}" style="margin-top:6px">Fix record: already back on truck</button>`:''}</div>`; }).join('')}
-      <button class="btn block" id="plainRet" style="margin-top:4px">Returned, but not from anyone above</button>`
+      ${plainRoom(i)?`<button class="btn block" id="plainRet" style="margin-top:4px">Returned, not issued to anyone (up to ${plainRoom(i)})</button>`:''}`
     : `<div class="row" style="margin-top:12px"><span class="muted">Quantity (${esc(i.unit)})</span>
       <div class="stepper" style="margin-left:auto"><button id="sDec">−</button><input id="sQty" inputmode="numeric" value="${qty}"><button id="sInc">+</button></div></div>
     ${kit?`<label class="f">${st.action==='RESTOCKED'?'Pieces replaced':'Pieces missing or damaged'} (tap any)</label><div>${i.kit.map((k,x)=>`<button class="pchip ${missing.has(k.n)?'on':''}" data-pc="${x}">${esc(k.n)}</button>`).join('')}</div>`:''}
@@ -1917,6 +1923,7 @@ function itemSheet(id, opt){
       $('#sDec').onclick=()=>{ $('#sQty').value=Math.max(0,(Number($('#sQty').value)||0)-1); };
       $('#sInc').onclick=()=>{ $('#sQty').value=(Number($('#sQty').value)||0)+1; };
       $('#sSave').onclick=async()=>{ const q=Number($('#sQty').value)||0; if(!q){ toast('Enter a quantity'); return; }
+        if(st.action==='RETURNED' && !kit && kitHolders(i.id).length && q>plainRoom(i)){ toast(`Only ${plainRoom(i)} ${i.item} went out without being issued – check the rest in from who has it.`); return; }
         if(NEEDS_KIND(st.action) && !ctxReady()){
           closeSheet(); if(S.route!=='inventory') go('inventory');
           setTimeout(()=>{ const c=document.querySelector('[data-p="l"]')?.closest('.card'); if(c){ c.classList.add('needctx'); c.scrollIntoView({block:'center'}); } },60);
@@ -2027,9 +2034,15 @@ quick(){
   document.querySelectorAll('[data-qty]').forEach(inp=>inp.oninput=()=>{ Q.qty[inp.dataset.qty]=Math.max(0,Number(inp.value)||0); upd(); });
   document.querySelectorAll('[data-inc]').forEach(b=>b.onclick=()=>{ const id=b.dataset.inc; Q.qty[id]=(Q.qty[id]||0)+1; document.querySelector(`[data-qty="${id}"]`).value=Q.qty[id]; upd(); });
   document.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{ const id=b.dataset.dec; Q.qty[id]=Math.max(0,(Q.qty[id]||0)-1); document.querySelector(`[data-qty="${id}"]`).value=Q.qty[id]||''; upd(); });
+  document.querySelectorAll('[data-qfrom]').forEach(b=>b.onclick=()=>{ Q.from=Q.from||{}; Q.from[b.dataset.qfrom]=b.dataset.h; render(); });
   $('#qSave').onclick=async()=>{
     const lines=Object.entries(Q.qty).filter(([,v])=>v>0).map(([id,qty])=>({id,qty}));
     const n=lines.length, a=Q.action;
+    if(a==='RETURNED') for(const l of lines){ const it=S.items.find(x=>x.id===l.id); if(!it || !kitHolders(l.id).length) continue;
+      const f=(Q.from||{})[l.id];
+      if(f===undefined){ toast(`Who brought back the ${it.item}? Pick a name under it.`); return; }
+      if(f===''){ const room=plainRoom(it); if(l.qty>room){ toast(`Only ${room} ${it.item} went out without being issued – pick who brought back the rest.`); return; } }
+      else { const hq=Object.fromEntries(kitHolders(l.id))[f]||0; if(l.qty>hq){ toast(`${hLabel(f)} only has ${hq} ${it.item}.`); return; } l.note='Returned by: '+f; } }
     if(kindError(Q,'q')) return;
     const nk=NEEDS_KIND(a);
     const ok=await submit({action:a, lines, incident:nk&&Q.kind==='Incident'?Q.incident.trim():'', details:nk?Q.details.trim():'', notes:Q.notes.trim(), kind:nk?Q.kind:''});
