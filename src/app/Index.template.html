@@ -586,6 +586,19 @@ const BACK_ON_TRUCK = 'Back on truck', USED_UP = 'Used up';   // TRANSFER target
 const offList = b => b===BACK_ON_TRUCK || b===USED_UP;
 function allHolders(){ const m={}; S.items.forEach(i=>{ kitHolders(i.id).forEach(([h,q])=>{ (m[h]=m[h]||[]).push([i,q]); });
   if(isKit(i)) pieceHolders(i).forEach(([h,pc,q])=>{ (m[h]=m[h]||[]).push([{...i, item:i.item+' › '+pc, piece:pc, kit:[], unit:'PC'}, q]); }); }); return m; }
+/* Off the truck with no name on it. gear = reusable, should come back (Still out, "No name");
+   used = not coming back until restocked: used-up stock (USED_UP_CATS), Damaged / OOS still waiting, kit pieces used up */
+const USED_UP_CATS = ['Lumber','Consumables','PPE'];
+function offTruck(){ const W=replWaiting(), dmg={}; W.rem.forEach((r,l)=>{ dmg[l.id]=(dmg[l.id]||0)+r; });
+  const gear=[], used=[];
+  S.items.forEach(i=>{ const room=plainRoom(i), d=Math.min(room, dmg[i.id]||0), rest=room-d;
+    if(d>0) used.push({i, q:d, why:'Damaged / OOS'});
+    if(rest>0) (USED_UP_CATS.includes(i.cat)? used : gear).push({i, q:rest, why:'Used'});
+    if(isKit(i)){ const asg={}; pieceHolders(i).forEach(([,pc,q])=>{ asg[pc]=(asg[pc]||0)+q; });
+      pieceOut(i).forEach(([pc,q])=>{ const f=q-(asg[pc]||0); if(f>0) used.push({i:{...i, item:i.item+' › '+pc, unit:'PC'}, q:f, why:'Pulled from kit'}); });
+      kitMissing(i).forEach(([pc,q])=>used.push({i:{...i, item:i.item+' › '+pc, unit:'PC'}, q, why:'Missing (kit check)'})); } });
+  return {gear, used}; }
+const stillOutN = () => Object.values(allHolders()).reduce((a,x)=>a+x.reduce((b,[,q])=>b+q,0),0) + offTruck().gear.reduce((a,x)=>a+x.q,0);
 const activeSquads = () => Object.keys(allHolders()).filter(isSquad).map(hName);
 // Holder input: type a person, or tap a squad chip (adds "Squad: ")
 function holderField(attr, val, ph){
@@ -730,7 +743,7 @@ function drawMenu(){
   const MN = MENU.map(([h,ls])=>[h, ls.filter(([r])=>r!=='reports'||canCost())]);
   if(isAdmin()) MN.push(['Admin',[['admin','Admin','⚙️'],['online',"Who's Logged In",'🟢']]]);
   const ini = S.me? S.me.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase() : '?';
-  const badge = r => r==='tickets'&&isAdmin()&&S.ticketsOpen? `<span class="mbadge">${S.ticketsOpen} new</span>` : r==='squads'&&Object.keys(allHolders()).length? `<span class="mbadge blue">${Object.values(allHolders()).reduce((a,x)=>a+x.reduce((b,[,q])=>b+q,0),0)} out</span>` : '';
+  const badge = r => r==='tickets'&&isAdmin()&&S.ticketsOpen? `<span class="mbadge">${S.ticketsOpen} new</span>` : r==='squads'&&stillOutN()? `<span class="mbadge blue">${stillOutN()} out</span>` : '';
   $('#drawer').innerHTML = `<div class="mhead"><div class="mav">${esc(ini)}</div><div style="min-width:0"><b>${S.me?esc(S.me.name):'Not signed in'}</b><div>${S.me&&S.me.unit?esc(S.me.unit):''}</div>
       <div class="macct"><a href="#" id="swapUser">${S.me?'Switch user':'Sign in'}</a>${S.me?'<span>·</span><a href="#" id="signOut">Sign out</a>':''}</div></div></div>`
    + MN.map(([h,links])=>`<h4>${h}</h4>`+links.map(([r,t,ic])=>`<a href="#" data-route="${r}" class="mi ${S.route===r?'on':''}"><span class="mic">${ic}</span><span class="mtx">${t}</span>${badge(r)}</a>`).join('')).join('')
@@ -882,8 +895,8 @@ home(){
   <h2 class="hh">Weather</h2>
   <div class="card navcard" data-go="weather"><p style="margin-top:0">Conditions, wind and gusts, heat index, the next 12 hours and NWS alerts for where you are.</p><span class="tag">Open</span></div>
   <h2 class="hh">Tracking</h2>
-  ${(()=>{ const H=allHolders(), hs=Object.keys(H), n=hs.reduce((a,h)=>a+H[h].reduce((b,[,q])=>b+q,0),0), sq=hs.filter(isSquad).length;
-    return n? `<div class="card navcard stillout" data-go="squads"><h3>Still out · end of shift <span class="tag" style="background:#3b6fb6;color:#fff">${n} out</span></h3><p><b>Check everything in before you leave.</b> ${n} piece${n>1?'s':''} of gear out with ${sq?sq+' squad'+(sq>1?'s':''):''}${sq&&hs.length-sq?' and ':''}${hs.length-sq?(hs.length-sq)+' '+(hs.length-sq>1?'people':'person'):''}.</p><span class="tag">Check in ›</span></div>`
+  ${(()=>{ const H=allHolders(), hs=Object.keys(H), nn=offTruck().gear.reduce((a,x)=>a+x.q,0), n=hs.reduce((a,h)=>a+H[h].reduce((b,[,q])=>b+q,0),0)+nn, sq=hs.filter(isSquad).length;
+    return n? `<div class="card navcard stillout" data-go="squads"><h3>Still out · end of shift <span class="tag" style="background:#3b6fb6;color:#fff">${n} out</span></h3><p><b>Check everything in before you leave.</b> ${n} piece${n>1?'s':''} of gear off the truck${(()=>{ const pp=hs.length-sq, parts=[sq?sq+' squad'+(sq>1?'s':''):'', pp?pp+' '+(pp>1?'people':'person'):''].filter(Boolean); return (parts.length?' – with '+parts.join(' and '):'')+(nn?(parts.length?', ':' – ')+nn+' with no name':''); })()}.</p><span class="tag">Check in ›</span></div>`
       : `<div class="card navcard" data-go="squads"><h3>Squads &amp; Issued Gear</h3><p>Who has what off the truck. Issue gear to a squad (Exterior Shoring, Interior Shoring…) or a person from any item.</p><span class="tag">Open</span></div>`; })()}
   <div class="card navcard" data-go="restock"><h3>Restock List ${rs.length?`<span class="tag accent">${rs.length}</span>`:''}</h3><p>${rs.length? rs.length+' item'+(rs.length>1?'s':'')+' below full load, grouped by where to buy.':'Everything is at full load.'}</p><span class="tag">Open</span></div>
   <div class="card navcard" data-go="log"><h3>Activity Log</h3><p>Every entry: who, when, which incident. Use it for reimbursement requests.</p><span class="tag">View</span></div>
@@ -1127,16 +1140,26 @@ admin(){
 },
 squads(){
   const H=allHolders(), hs=Object.keys(H).sort((a,b)=>(isSquad(b)-isSquad(a))||hName(a).localeCompare(hName(b)));
-  const tot=hs.reduce((a,h)=>a+H[h].reduce((b,[,q])=>b+q,0),0);
+  const O=offTruck(), named=hs.reduce((a,h)=>a+H[h].reduce((b,[,q])=>b+q,0),0), nn=O.gear.reduce((a,x)=>a+x.q,0), tot=named+nn, usedN=O.used.reduce((a,x)=>a+x.q,0);
+  const who=(()=>{ const s=hs.filter(isSquad).length, pp=hs.length-s; return (s?` · ${s} squad${s>1?'s':''}`:'')+(pp?` · ${pp} ${pp>1?'people':'person'}`:'')+(nn?` · ${nn} with no name`:''); })();
   return `<h1>Still out <small>End of shift · USAR 301</small></h1>
-  <p class="sub">Everything off the truck and who has it. To hand gear out, open the item in <b>Logistics</b> and pick <b>Used</b> (or <b>Issue</b> for kits), then choose a squad or person. Anyone signed in can check gear back in.</p>
-  ${!hs.length? '<div class="empty allclear">✓ Nothing out – truck is clear.</div>' : `<div class="card stillout stillsum"><b>${tot} piece${tot>1?'s':''} out</b>${(()=>{ const s=hs.filter(isSquad).length, pp=hs.length-s; return (s?` · ${s} squad${s>1?'s':''}`:'')+(pp?` · ${pp} ${pp>1?'people':'person'}`:''); })()}<div>Before you leave, tap <b>Check in</b> on each line as it comes back to the truck.</div></div>`+
-  hs.map(h=>{ const its=H[h], n=its.reduce((a,[,q])=>a+q,0);
+  <p class="sub">Gear off the truck that should come back, and who has it. Anyone signed in can check gear back in.</p>
+  ${!tot? '<div class="empty allclear">✓ Nothing out – truck is clear.</div>' : `<div class="card stillout stillsum"><b>${tot} piece${tot>1?'s':''} out</b>${who}<div>Before you leave, tap <b>Check in</b> on each line as it comes back to the truck.</div></div>`}
+  ${  hs.map(h=>{ const its=H[h], n=its.reduce((a,[,q])=>a+q,0);
     return `<div class="sqcard"><div class="sqhead">${isSquad(h)?'<span class="sqtag">Squad</span>':'<span class="sqtag" style="background:#5b6470">Person</span>'}<b>${esc(hName(h))}</b><span class="muted" style="margin-left:auto;font-weight:700">${n} out</span></div>
       ${its.map(([i,q])=>`<div class="sqitem">${ctabSlim(i)}<div style="flex:1"><div class="nm">${isKit(i)?'<span class="kittag">KIT</span>':''}${esc(i.item)} <span class="muted">×${q}</span></div><div class="meta">${esc(i.loc)}</div></div>
         ${i.piece? `<button class="btn primary" data-cip="${i.id}" data-ciph="${esc(h)}" style="padding:8px 11px">Check in</button>${canCost()?`<button class="btn" data-fx="${esc(h)}" data-fxi="${i.id}" data-fxp="${esc(i.piece)}" style="padding:8px 11px" title="Already back on the truck – fix record">Fix record</button>`:''}`
         : `${S.apiv>=3?`<button class="btn" data-mv="${esc(h)}" data-mvi="${i.id}" style="padding:8px 11px">Move</button>`:''}<button class="btn primary" data-ci="${esc(h)}" data-cii="${i.id}" style="padding:8px 11px">Check in</button>${canCost()?`<button class="btn" data-fx="${esc(h)}" data-fxi="${i.id}" style="padding:8px 11px" title="Already back on the truck – fix record">Fix record</button>`:''}`}</div>`).join('')}
-    </div>`; }).join('')}`;
+    </div>`; }).join('')}
+  ${O.gear.length?`<div class="sqcard"><div class="sqhead"><span class="sqtag" style="background:#8a5a00">No name</span><b>Off the truck</b><span class="muted" style="margin-left:auto;font-weight:700">${nn} out</span></div>
+    <div class="muted" style="font-size:12.5px;padding:6px 12px 0">Logged as used without a name. Check in what comes back.</div>
+    ${O.gear.map(({i,q})=>`<div class="sqitem">${ctabSlim(i)}<div style="flex:1"><div class="nm">${isKit(i)?'<span class="kittag">KIT</span>':''}${esc(i.item)} <span class="muted">×${q}</span></div><div class="meta">${esc(i.loc)}</div></div>
+      <button class="btn primary" data-cin="${i.id}" style="padding:8px 11px">Check in</button></div>`).join('')}</div>`:''}
+  ${O.used.length?`<button class="btn block" id="soAll" style="margin-top:12px">${S.soAll?'Hide used up &amp; damaged':`Show everything off the truck · ${usedN} more`}</button>
+    ${S.soAll?`<div class="sqcard" style="margin-top:10px"><div class="sqhead"><span class="sqtag" style="background:#5b6470">Not coming back</span><b>Used up · damaged</b><span class="muted" style="margin-left:auto;font-weight:700">${usedN}</span></div>
+      <div class="muted" style="font-size:12.5px;padding:6px 12px 0">Counted off the truck until restocked. Nails count by the box.</div>
+      ${O.used.map(({i,q,why})=>`<div class="sqitem">${ctabSlim(i)}<div style="flex:1"><div class="nm">${esc(i.item)} <span class="muted">×${q} ${esc(i.unit||'')}</span></div><div class="meta">${esc(why)} · ${esc(i.loc)}</div></div></div>`).join('')}
+      <div style="padding:10px 12px"><button class="btn block" data-go2="restock">Open the Restock List</button></div></div>`:''}`:''}`;
 },
 cuts(){
   const rows=CUTS.map(c=>({c, cc:cutCost(c)}));
@@ -2077,6 +2100,9 @@ squads(){
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveGear(b.dataset.mvi, b.dataset.mv));
   document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>fixRecord(b.dataset.fxi, b.dataset.fx, b.dataset.fxp||''));
   document.querySelectorAll('[data-cip]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cip,{action:'PRET', from:b.dataset.ciph}));
+  document.querySelectorAll('[data-cin]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cin,{action:'RETURNED'}));
+  { const a=$('#soAll'); if(a) a.onclick=()=>{ S.soAll=!S.soAll; render(); }; }
+  document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>go(b.dataset.go2));
 },
 home(){ document.querySelectorAll('[data-go]').forEach(c=>c.onclick=()=>go(c.dataset.go)); { const s=$('#ovShore'); if(s) s.onclick=()=>openShoreBuilder(); }
   document.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{ S.inv={q:'',cat:'All',st:b.dataset.tile}; go('inventory'); }); },
