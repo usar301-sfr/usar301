@@ -2,7 +2,7 @@
    One copy serves the live app (/usar301/), the sandbox (/usar301/sandbox/) and the FOG pages (/usar301/fog/).
    Pages + config.js: network first (4 s), saved copy if no signal.  Pictures/icons: saved copy first.
    Google Fonts: saved copy, refreshed in the background.  Apps Script (script.google.com) is never touched. */
-const BUILD = '1796585759';
+const BUILD = '1796588998';
 const CACHE = 'usar301-' + BUILD;
 const PRE = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sandbox/", "sandbox/index.html", "sandbox/manifest.webmanifest", "fog/", "fog/index.html", "fog/2-16.png", "fog/2-17.png", "fog/2-18.png", "fog/2-19.png", "fog/2-20.png", "fog/2-21.png", "fog/2-22.png", "fog/2-23.png", "fog/2-24.png", "fog/2-26.png", "fog/2-27.png", "fog/2-28.png", "fog/2-30.png", "fog/2-31.png", "fog/2-32.png", "fog/2-34.png", "fog/2-35.png", "fog/2-36.png", "fog/2-37.png", "fog/2-38.png", "fog/2-39.png", "fog/2-40.png", "fog/2-41.png", "fog/2-42.png", "fog/2-44.png", "fog/2-45.png", "fog/2-47.png", "fog/2-48.png", "fog/2-49.png", "fog/2-50.png", "fog/2-51.png", "fog/2-53.png", "fog/2-54.png", "fog/3-10.png", "fog/3-12.png", "fog/3-13.png", "fog/3-14.png", "fog/3-15.png", "fog/3-16.png", "fog/3-17.png", "fog/3-18.png", "fog/3-19.png", "fog/3-2.png", "fog/3-20.png", "fog/3-21.png", "fog/3-22.png", "fog/3-23.png", "fog/3-24.png", "fog/3-25.png", "fog/3-26.png", "fog/3-27.png", "fog/3-28.png", "fog/3-3.png", "fog/3-4.png", "fog/3-5.png", "fog/3-6.png", "fog/3-7.png", "fog/3-8.png", "fog/3-9.png", "fog/4-23.png"];
 
