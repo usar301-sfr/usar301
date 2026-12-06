@@ -21,6 +21,8 @@ const TICKET_HEADERS = ['ID', 'Submitted', 'Name', 'Unit', 'Type', 'Where', 'Pri
 const ALERTS = 'Alerts';
 const ALERT_HEADERS = ['ID', 'Created', 'By', 'Unit', 'Type', 'Title', 'Details', 'Pinned', 'Active', 'Expires', 'Ended', 'Ended By', 'Responses'];
 const ALERT_TYPES = ['INFO', 'CONDITION', 'URGENT', 'TIMER', 'PAR'];
+const SENDERS = 'Alert Senders';
+const SENDER_HEADERS = ['Name', 'PIN', 'Role'];
 const TICKET_STATUS = ['New', 'Reviewing', 'Planned', 'Done', "Won't do"];
 const INV_HEADERS = ['ID', 'Location', 'Category', 'Item', 'Unit', 'Full Load', 'On Hand',
   'Spec / Model #', 'Reorder From', 'Unit Price', 'Notes', 'Last Updated', 'Updated By', 'Color', 'Kit Contents'];
@@ -87,7 +89,9 @@ const API_FNS = {
   submitTicket: (t) => submitTicket(t),
   getTickets: () => getTickets(),
   updateTicket: (auth, id, status, reply) => updateTicket(auth, id, status, reply),
-  getAlerts: () => getAlerts(),
+  getAlerts: (me) => getAlerts(me),
+  alertResponses: (auth) => { senderAuth_(auth); return readAlerts_(true); },
+  senderLogin: (auth) => { senderAuth_(auth); return true; },
   createAlert: (me, a) => createAlert(me, a),
   respondAlert: (me, id, status, note) => respondAlert(me, id, status, note),
   clearAlert: (me, id, how) => clearAlert(me, id, how)
@@ -190,7 +194,7 @@ function getData(me) {
   ensureTabs_();
   if (me && me.name) seen_(me);
   return { items: readInventory_(), log: readLog_(300), crew: readCrew_(), admins: readAdmins_().map(a => a.name),
-    assign: readAssign_(), ticketsOpen: readTickets_().filter(x => x.status === 'New').length, alerts: readAlerts_(), serverTime: new Date().toISOString(), apiVersion: 8 };
+    assign: readAssign_(), ticketsOpen: readTickets_().filter(x => x.status === 'New').length, alerts: readAlerts_(me && me.name), senders: senderNames_(), serverTime: new Date().toISOString(), apiVersion: 8 };
 }
 
 /* ---------- Admins (PIN-protected) and section assignments ---------- */
@@ -217,6 +221,16 @@ function ensureTabs_() {
     const sh = ss.insertSheet(ALERTS);
     sh.getRange(1, 1, 1, ALERT_HEADERS.length).setValues([ALERT_HEADERS]);
     styleHead_(sh, ALERT_HEADERS.length);
+  }
+  if (!ss.getSheetByName(SENDERS)) {
+    // Who can send crew alerts. Starts with the roster's Staff and Battalion Chiefs – type each PIN in column B.
+    const sh = ss.insertSheet(SENDERS);
+    sh.getRange(1, 1, 1, SENDER_HEADERS.length).setValues([SENDER_HEADERS]);
+    const rows = readCrew_().filter(c => c.shift.toLowerCase() === 'staff' || c.pos.toLowerCase() === 'bc')
+      .map(c => [c.name, '', c.shift.toLowerCase() === 'staff' ? 'Staff · ' + c.unit : 'BC · ' + c.shift + ' Shift']);
+    if (rows.length) sh.getRange(2, 1, rows.length, SENDER_HEADERS.length).setValues(rows);
+    sh.getRange('B:B').setNumberFormat('@');
+    styleHead_(sh, SENDER_HEADERS.length);
   }
   if (!ss.getSheetByName(SIGNINS)) {
     const sh = ss.insertSheet(SIGNINS);
@@ -690,13 +704,36 @@ function updateTicket(a, id, status, reply) {
 
 
 /* ---------- Crew alerts (apiVersion 8) ----------
-   Senders: Staff, Battalion Chiefs (roster) and admins. Captains and crews can only respond.
+   Senders: names on the Alert Senders tab (starts with the roster's Staff and BCs) and admins, each with a PIN.
+   Captains and crews can only respond (no PIN needed).
    One row per alert on the Alerts tab; responses are kept as JSON in the last column (one per name, latest wins).
    A TIMER ends by itself when its end time passes (worked out on read – no write needed). */
-function canSendAlert_(name) {
-  const n = String(name || '').trim().toLowerCase(); if (!n) return false;
-  if (readAdmins_().some(a => a.name.toLowerCase() === n)) return true;
-  return readCrew_().some(c => c.name.toLowerCase() === n && (c.shift.toLowerCase() === 'staff' || c.pos.toLowerCase() === 'bc'));
+function readSenders_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SENDERS);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues()
+    .filter(r => String(r[0]).trim()).map(r => ({ name: String(r[0]).trim(), pin: String(r[1]).trim() }));
+}
+/** Names only (never PINs): admins + the Alert Senders tab. The page shows the send form to these names. */
+function senderNames_() {
+  const seen = {}, out = [];
+  readAdmins_().concat(readSenders_()).forEach(r => { const k = r.name.toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(r.name); } });
+  return out;
+}
+/** Checks a sender's name + PIN (Alert Senders tab, or an admin's own PIN). Locks that name for 15 minutes after 5 wrong tries. */
+function senderAuth_(a) {
+  const name = String((a && a.name) || '').trim(), pin = String((a && a.pin) || '').trim();
+  const cache = CacheService.getScriptCache(), key = 'sndfail_' + name.toLowerCase();
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= 5) throw new Error('Too many wrong PINs – try again in 15 minutes');
+  const match = r => r.pin && r.name.toLowerCase() === name.toLowerCase() && r.pin === pin;
+  const hit = pin ? (readAdmins_().find(match) || readSenders_().find(match)) : null;
+  if (!hit) {
+    cache.put(key, String(fails + 1), 900);
+    throw new Error('Wrong sender PIN, or not on the Alert Senders list');
+  }
+  cache.remove(key);
+  return hit.name;
 }
 function alertSheet_() { ensureTabs_(); return SpreadsheetApp.getActive().getSheetByName(ALERTS); }
 function alertRows_(sh) {
@@ -711,18 +748,25 @@ function alertObj_(r, now) {
   if (a.active && a.expiresAt && new Date(a.expiresAt).getTime() <= now) { a.active = false; a.pinned = false; a.endedAt = a.expiresAt; a.endedBy = 'Timer'; }
   return a;
 }
-/** Active alerts plus alerts ended in the last 3 days (max 15), newest first. */
-function readAlerts_() {
+/** Who responded is for senders only (Staff, BCs, admins – with their PIN). Everyone else gets the counts and their own answer. */
+function alertView_(a, viewer) {
+  if (viewer === true) return a;
+  const n = String(viewer || '').trim().toLowerCase();
+  return Object.assign({}, a, { responses: a.responses.filter(r => String(r.name).toLowerCase() === n),
+    nResp: a.responses.length, nHelp: a.responses.filter(r => r.status === 'HELP').length });
+}
+/** Active alerts plus alerts ended in the last 3 days (max 15), newest first. viewer: a name (counts + own answer) or true (full list). */
+function readAlerts_(viewer) {
   const sh = SpreadsheetApp.getActive().getSheetByName(ALERTS); if (!sh) return [];
   const now = Date.now(), cut = now - 3 * 864e5;
   const all = alertRows_(sh).filter(r => String(r[0]).trim()).map(r => alertObj_(r, now)).reverse();
   const ended = all.filter(a => !a.active && new Date(a.endedAt || a.createdAt).getTime() > cut).slice(0, 15);
-  return all.filter(a => a.active).concat(ended);
+  return all.filter(a => a.active).concat(ended).map(a => alertView_(a, viewer));
 }
-function getAlerts() { ensureTabs_(); return readAlerts_(); }
+function getAlerts(me) { ensureTabs_(); return readAlerts_(me && me.name); }
 function createAlert(me, a) {
-  const who = clean_(me && me.name, 60);
-  if (!canSendAlert_(who)) throw new Error('Only Staff, Battalion Chiefs and admins can send alerts');
+  ensureTabs_();
+  const who = clean_(senderAuth_(me), 60);
   const type = String((a && a.type) || '').toUpperCase();
   if (ALERT_TYPES.indexOf(type) < 0) throw new Error('Pick an alert type');
   const title = String((a && a.title) || '').trim(); if (!title) throw new Error('A title is required');
@@ -738,7 +782,7 @@ function createAlert(me, a) {
     sh.getRange(sh.getLastRow() + 1, 1, 1, ALERT_HEADERS.length).setValues([[id, now, who, clean_(me.unit, 60), type, clean_(title, 120), clean_(a.body, 1000),
       pinned, true, exp, '', '', '[]']]);
   } finally { lock.releaseLock(); }
-  return readAlerts_();
+  return readAlerts_(true);
 }
 /** Anyone signed in: ACK (INFO / CONDITION / URGENT / TIMER) or OK / HELP (PAR). Personal only – the alert stays up for everyone. */
 function respondAlert(me, id, status, note) {
@@ -755,12 +799,12 @@ function respondAlert(me, id, status, note) {
     resp.push({ name: name, unit: clean_(me.unit, 60), status: status, note: status === 'HELP' ? clean_(note, 200) : '', at: new Date().toISOString() });
     sh.getRange(i + 2, 13).setValue(JSON.stringify(resp));
   } finally { lock.releaseLock(); }
-  return readAlerts_();
+  return readAlerts_(name);
 }
 /** Senders only. how = 'end' (clear / end PAR / stop a timer) or 'unpin' (stays active, leaves the pinned slot). */
 function clearAlert(me, id, how) {
-  const who = clean_(me && me.name, 60);
-  if (!canSendAlert_(who)) throw new Error('Only Staff, Battalion Chiefs and admins can clear alerts');
+  ensureTabs_();
+  const who = clean_(senderAuth_(me), 60);
   const sh = alertSheet_(), lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const rows = alertRows_(sh), i = rows.findIndex(r => String(r[0]) === String(id));
@@ -768,5 +812,5 @@ function clearAlert(me, id, how) {
     if (how === 'unpin') sh.getRange(i + 2, 8).setValue(false);
     else sh.getRange(i + 2, 8, 1, 5).setValues([[false, false, rows[i][9], new Date(), who]]);
   } finally { lock.releaseLock(); }
-  return readAlerts_();
+  return readAlerts_(true);
 }
