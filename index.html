@@ -385,7 +385,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1796580276";
+<script>window.USAR301_BUILD="1796581326";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -596,8 +596,8 @@ const BACK_ON_TRUCK = 'Back on truck', USED_UP = 'Used up';   // TRANSFER target
 const offList = b => b===BACK_ON_TRUCK || b===USED_UP;
 function allHolders(){ const m={}; S.items.forEach(i=>{ kitHolders(i.id).forEach(([h,q])=>{ (m[h]=m[h]||[]).push([i,q]); });
   if(isKit(i)) pieceHolders(i).forEach(([h,pc,q])=>{ (m[h]=m[h]||[]).push([{...i, item:i.item+' › '+pc, piece:pc, kit:[], unit:'PC'}, q]); }); }); return m; }
-/* Off the truck with no name on it. gear = reusable, should come back (Still out, "No name");
-   used = not coming back until restocked: used-up stock (USED_UP_CATS), Damaged / OOS still waiting, kit pieces used up */
+/* Off the truck with no name on it. gear = should come back (Still out, "No name"): reusable items below Full Load and
+   kit pieces pulled without a name; used = not coming back until restocked: used-up stock (USED_UP_CATS), Damaged / OOS still waiting, kit-check missing */
 const USED_UP_CATS = ['Lumber','Consumables','PPE'];
 function offTruck(){ const W=replWaiting(), dmg={}; W.rem.forEach((r,l)=>{ dmg[l.id]=(dmg[l.id]||0)+r; });
   const gear=[], used=[];
@@ -605,7 +605,7 @@ function offTruck(){ const W=replWaiting(), dmg={}; W.rem.forEach((r,l)=>{ dmg[l
     if(d>0) used.push({i, q:d, why:'Damaged / OOS'});
     if(rest>0) (USED_UP_CATS.includes(i.cat)? used : gear).push({i, q:rest, why:'Used'});
     if(isKit(i)){ const asg={}; pieceHolders(i).forEach(([,pc,q])=>{ asg[pc]=(asg[pc]||0)+q; });
-      pieceOut(i).forEach(([pc,q])=>{ const f=q-(asg[pc]||0); if(f>0) used.push({i:{...i, item:i.item+' › '+pc, unit:'PC'}, q:f, why:'Pulled from kit'}); });
+      pieceOut(i).forEach(([pc,q])=>{ const f=q-(asg[pc]||0); if(f>0) gear.push({i:{...i, item:i.item+' › '+pc, piece:pc, unit:'PC'}, q:f, why:'Pulled from kit'}); });
       kitMissing(i).forEach(([pc,q])=>used.push({i:{...i, item:i.item+' › '+pc, unit:'PC'}, q, why:'Missing (kit check)'})); } });
   return {gear, used}; }
 const stillOutN = () => Object.values(allHolders()).reduce((a,x)=>a+x.reduce((b,[,q])=>b+q,0),0) + offTruck().gear.reduce((a,x)=>a+x.q,0);
@@ -1162,9 +1162,9 @@ squads(){
         : `${S.apiv>=3?`<button class="btn" data-mv="${esc(h)}" data-mvi="${i.id}" style="padding:8px 11px">Move</button>`:''}<button class="btn primary" data-ci="${esc(h)}" data-cii="${i.id}" style="padding:8px 11px">Check in</button>${canCost()?`<button class="btn" data-fx="${esc(h)}" data-fxi="${i.id}" style="padding:8px 11px" title="Already back on the truck – fix record">Fix record</button>`:''}`}</div>`).join('')}
     </div>`; }).join('')}
   ${O.gear.length?`<div class="sqcard"><div class="sqhead"><span class="sqtag" style="background:#8a5a00">No name</span><b>Off the truck</b><span class="muted" style="margin-left:auto;font-weight:700">${nn} out</span></div>
-    <div class="muted" style="font-size:12.5px;padding:6px 12px 0">Logged as used without a name. Check in what comes back.</div>
+    <div class="muted" style="font-size:12.5px;padding:6px 12px 0">Logged as used, or pulled from a kit, without a name. Check in what comes back.</div>
     ${O.gear.map(({i,q})=>`<div class="sqitem">${ctabSlim(i)}<div style="flex:1"><div class="nm">${isKit(i)?'<span class="kittag">KIT</span>':''}${esc(i.item)} <span class="muted">×${q}</span></div><div class="meta">${esc(i.loc)}</div></div>
-      <button class="btn primary" data-cin="${i.id}" style="padding:8px 11px">Check in</button></div>`).join('')}</div>`:''}
+      ${i.piece?`<button class="btn primary" data-cipn="${i.id}" style="padding:8px 11px">Put back</button>`:`<button class="btn primary" data-cin="${i.id}" style="padding:8px 11px">Check in</button>`}</div>`).join('')}</div>`:''}
   ${O.used.length?`<button class="btn block" id="soAll" style="margin-top:12px">${S.soAll?'Hide used up &amp; damaged':`Show everything off the truck · ${usedN} more`}</button>
     ${S.soAll?`<div class="sqcard" style="margin-top:10px"><div class="sqhead"><span class="sqtag" style="background:#5b6470">Not coming back</span><b>Used up · damaged</b><span class="muted" style="margin-left:auto;font-weight:700">${usedN}</span></div>
       <div class="muted" style="font-size:12.5px;padding:6px 12px 0">Counted off the truck until restocked. Nails count by the box.</div>
@@ -2437,6 +2437,7 @@ squads(){
   document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>fixRecord(b.dataset.fxi, b.dataset.fx, b.dataset.fxp||''));
   document.querySelectorAll('[data-cip]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cip,{action:'PRET', from:b.dataset.ciph}));
   document.querySelectorAll('[data-cin]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cin,{action:'RETURNED'}));
+  document.querySelectorAll('[data-cipn]').forEach(b=>b.onclick=()=>itemSheet(b.dataset.cipn,{action:'PRET', from:''}));
   { const a=$('#soAll'); if(a) a.onclick=()=>{ S.soAll=!S.soAll; render(); }; }
   document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>go(b.dataset.go2));
 },
