@@ -20,7 +20,7 @@
   --miss:#b3261e; --miss-bg:#fbe3e1; --tbd:#5b6470; --tbd-bg:#eceff2; --sel:#15202b;
   --head:'Barlow Condensed', 'Arial Narrow', sans-serif; --body:'Inter', system-ui, -apple-system, sans-serif;
   /* surfaces + status families (light) – dark values below */
-  --hdr:#15202b; --field:#f6f7f9; --soft:#f3f5f7; --btn:#e7eaee; --line2:#cfd6de; --navy-ink:#15202b;
+  --hdr-bg:#15202b; --field:#f6f7f9; --soft:#f3f5f7; --btn:#e7eaee; --line2:#cfd6de; --navy-ink:#15202b;
   --ok-ink:#1b5e20; --ok-line:#9fd3a6; --short-bg2:#fff8e6; --short-ink:#7a4b00; --short-line:#f0d49a;
   --miss-bg2:#fdf3f2; --miss-ink:#9b1c13; --miss-line:#eba8a2;
   --info:#3b6fb6; --info-bg:#e8f1fb; --info-bg2:#f3f7fd; --info-ink:#173f73; --info-line:#b9cde8; --trn-bg:#efeaff; --trn-ink:#4a33a0;
@@ -29,7 +29,7 @@
 }
 /* Dark ("night / cab") theme – set on <html data-theme="dark"> by the boot script in <head> */
 :root[data-theme="dark"]{
-  --navy:#1c2a3a; --navy2:#22344a; --hdr:#0a0f15; --bg:#0d1218; --card:#161e27; --ink:#e7ebf0; --muted:#9ba7b3; --line:#2a3542; --line2:#3b4857;
+  --navy:#1c2a3a; --navy2:#22344a; --hdr-bg:#0a0f15; --bg:#0d1218; --card:#161e27; --ink:#e7ebf0; --muted:#9ba7b3; --line:#2a3542; --line2:#3b4857;
   --field:#0f151c; --soft:#1c2530; --btn:#253141; --sel:#3d7bd0; --navy-ink:#a9cbf5;
   --accent:#e4572f; --ok:#4cc46c; --ok-bg:#12301e; --ok-ink:#93e5a9; --ok-line:#2e6b42;
   --short:#f1b43a; --short-bg:#332710; --short-bg2:#2a2111; --short-ink:#f6cf78; --short-line:#6e5622;
@@ -48,7 +48,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body)
 button,input,select,textarea{font:inherit;color:inherit}
 /* iPhone/iPad Safari zooms the page when a field under 16px gets focus – keep fields at 16px on touch screens */
 @media (pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
-header.top{position:sticky;top:0;z-index:20;background:var(--hdr);color:#fff;display:flex;align-items:center;gap:10px;
+header.top{position:sticky;top:0;z-index:20;background:var(--hdr-bg);color:#fff;display:flex;align-items:center;gap:10px;
   padding:calc(env(safe-area-inset-top) + 8px) 14px 8px}
 header.top img{width:30px;height:33px;object-fit:contain;background:#fff;border-radius:6px;padding:1px}
 header.top .brand{font-family:var(--head);font-weight:700;font-size:21px;letter-spacing:.5px;white-space:nowrap}

@@ -21,6 +21,7 @@ async def main():
                 check("light: header navy", s['hdr'], 'rgb(21, 32, 43)')
                 check("light: page bg unchanged", s['bg'], 'rgb(236, 238, 241)')
             await pg.click("#siManual"); await pg.fill("#siName","Brett Medlock"); await pg.click("#siGo"); await pg.wait_for_timeout(1500)
+            check(f"{scheme}: header solid after sign-in", (await pg.evaluate(info))['hdr'], 'rgb(21, 32, 43)' if scheme=='light' else 'rgb(10, 15, 21)')
             # pick Dark / Light from the menu
             want = 'dark' if scheme=='light' else 'light'
             await pg.evaluate("openDrawer()") if await pg.evaluate("typeof openDrawer==='function'") else await pg.click("#menuBtn")
