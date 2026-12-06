@@ -47,6 +47,9 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
 .navcard{cursor:pointer}
+.qhead{font-family:var(--head);font-size:15px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:12px 2px 6px}
+.stillout{border:2px solid #3b6fb6;background:#eaf1fb}.stillout h3{color:#173f73}.stillsum{font-size:15px;line-height:1.45}.stillsum>b{font-size:17px}.stillsum div{margin-top:4px;color:#173f73}
+.empty.allclear{color:#1b5e20;background:#e7f5e9;border:1.5px solid #9fd3a6;font-weight:700}
 .kitacts{margin-bottom:6px}.kmorebtn{display:block;margin:0 0 8px;padding:6px 10px;font-size:13px;background:transparent;border:0;color:var(--muted);font-weight:700}.kitmore{margin-bottom:6px}.kitline{margin:6px 0 0;font-size:13px}
 .whoback{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px;padding:8px 10px;background:#fff7e6;border:1px solid #f0d49a;border-radius:10px}.whoback span{font-weight:800;font-size:13px;color:#7a4b00;width:100%}.whoback .chip{margin:0}
 .obb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:13px 16px;background:#e8f1fb;border-bottom:2.5px solid #7fa9d6;color:#123a63;font-weight:800;font-size:15.5px}.obb span{flex:1;min-width:180px}.obb.bad{background:#fdecec;border-color:#e08a8a;color:#7f1d1d}.obb .btn{padding:9px 14px;min-height:42px}
@@ -880,7 +883,8 @@ home(){
   <div class="card navcard" data-go="weather"><p style="margin-top:0">Conditions, wind and gusts, heat index, the next 12 hours and NWS alerts for where you are.</p><span class="tag">Open</span></div>
   <h2 class="hh">Tracking</h2>
   ${(()=>{ const H=allHolders(), hs=Object.keys(H), n=hs.reduce((a,h)=>a+H[h].reduce((b,[,q])=>b+q,0),0), sq=hs.filter(isSquad).length;
-    return `<div class="card navcard" data-go="squads"><h3>Squads &amp; Issued Gear ${n?`<span class="tag" style="background:#3b6fb6;color:#fff">${n} out</span>`:''}</h3><p>${n? `${n} piece${n>1?'s':''} of gear out with ${sq?sq+' squad'+(sq>1?'s':''):''}${sq&&hs.length-sq?' and ':''}${hs.length-sq?(hs.length-sq)+' '+(hs.length-sq>1?'people':'person'):''}. Check gear in or move it between squads.` : 'Who has what off the truck. Issue gear to a squad (Exterior Shoring, Interior Shoring…) or a person from any item.'}</p><span class="tag">Open</span></div>`; })()}
+    return n? `<div class="card navcard stillout" data-go="squads"><h3>Still out · end of shift <span class="tag" style="background:#3b6fb6;color:#fff">${n} out</span></h3><p><b>Check everything in before you leave.</b> ${n} piece${n>1?'s':''} of gear out with ${sq?sq+' squad'+(sq>1?'s':''):''}${sq&&hs.length-sq?' and ':''}${hs.length-sq?(hs.length-sq)+' '+(hs.length-sq>1?'people':'person'):''}.</p><span class="tag">Check in ›</span></div>`
+      : `<div class="card navcard" data-go="squads"><h3>Squads &amp; Issued Gear</h3><p>Who has what off the truck. Issue gear to a squad (Exterior Shoring, Interior Shoring…) or a person from any item.</p><span class="tag">Open</span></div>`; })()}
   <div class="card navcard" data-go="restock"><h3>Restock List ${rs.length?`<span class="tag accent">${rs.length}</span>`:''}</h3><p>${rs.length? rs.length+' item'+(rs.length>1?'s':'')+' below full load, grouped by where to buy.':'Everything is at full load.'}</p><span class="tag">Open</span></div>
   <div class="card navcard" data-go="log"><h3>Activity Log</h3><p>Every entry: who, when, which incident. Use it for reimbursement requests.</p><span class="tag">View</span></div>
   <div class="card navcard" data-go="tickets"><h3>💡 Ideas &amp; Issues ${isAdmin()&&S.ticketsOpen?`<span class="tag accent">${S.ticketsOpen} new</span>`:''}</h3><p>Something broken, missing from the truck, or an idea for the app? Send it to the admins and follow the reply.</p><span class="tag">Open</span></div>
@@ -918,6 +922,8 @@ quick(){
   const filt=Q.action!=='USED'&&!Q.all, outs=S.items.filter(isOut);
   const list=S.items.filter(i=>(!filt||isOut(i)||Q.qty[i.id]>0)&&(!q||(i.item+' '+i.loc+' '+i.spec).toLowerCase().includes(q)));
   const picked=Object.entries(Q.qty).filter(([,v])=>v>0);
+  const rIds=Q.action==='USED'&&!q? recentItemIds() : [], recent=rIds.map(id=>list.find(i=>i.id===id)).filter(Boolean), rest=list.filter(i=>!rIds.includes(i.id));
+  const qhead=t=>`<div class="qhead">${t}</div>`;
   return `<h1>Log Items <small>After a call or training</small></h1>
   <button class="btn block sbbtn" id="qShore">🔨 Build a shore – log all the lumber, wedges &amp; gussets at once</button>
   <div class="card">
@@ -932,10 +938,10 @@ quick(){
   <input class="search" id="qQ" placeholder="Search items" value="${esc(Q.q)}">
   ${filt?`<p class="sub" style="margin:2px 2px 10px">Showing only items that are out (${outs.length})</p>`:''}
   ${filt&&!list.length&&!q?'<div class="empty">✓ Nothing is out – everything’s on the truck.</div>':''}
-  ${list.map(i=>`<div class="item" style="cursor:default">${ctabSlim(i)}<div><div class="nm">${esc(i.item)}</div>
+  ${(recent.length?[[qhead('Recent / likely'),recent],[qhead('All items'),rest]]:[['',list]]).map(([hd,L])=>hd+L.map(i=>`<div class="item" style="cursor:default">${ctabSlim(i)}<div><div class="nm">${esc(i.item)}</div>
      <div class="meta">${filt&&isOut(i)?`<b class="outn">${outCount(i)} out</b> · `:''}${cword(i)}${esc(i.loc)} · On hand ${i.onHand??'—'}${i.full!=null?' / '+i.full:''} ${esc(i.unit)}</div></div>
      <div class="stepper" style="margin-left:auto"><button data-dec="${i.id}">−</button><input inputmode="numeric" data-qty="${i.id}" value="${Q.qty[i.id]||''}" placeholder="0"><button data-inc="${i.id}">+</button></div></div>${Q.action==='RETURNED'&&kitHolders(i.id).length?(()=>{ const f=(Q.from||{})[i.id], room=plainRoom(i);
-       return `<div class="whoback"><span>Who brought it back?</span>${kitHolders(i.id).map(([h,q])=>`<button class="chip ${f===h?'on':''}" data-qfrom="${i.id}" data-h="${esc(h)}">${esc(hLabel(h))} · has ${q}</button>`).join('')}${room?`<button class="chip ${f===''?'on':''}" data-qfrom="${i.id}" data-h="">Not issued to anyone · ${room}</button>`:''}</div>`; })():''}`).join('')}
+       return `<div class="whoback"><span>Who brought it back?</span>${kitHolders(i.id).map(([h,q])=>`<button class="chip ${f===h?'on':''}" data-qfrom="${i.id}" data-h="${esc(h)}">${esc(hLabel(h))} · has ${q}</button>`).join('')}${room?`<button class="chip ${f===''?'on':''}" data-qfrom="${i.id}" data-h="">Not issued to anyone · ${room}</button>`:''}</div>`; })():''}`).join('')).join('')}
   ${Q.action!=='USED'?`<button class="btn block" id="qAll" style="margin-top:8px">${filt?'Show all items':'Show only items that are out'}</button>`:''}
   <div style="height:12px"></div>
   <button class="btn primary block" id="qSave" ${picked.length?'':'disabled'}>Save ${picked.length? picked.length+' item'+(picked.length>1?'s':'') : ''} as ${ACTION_LABEL[Q.action]}</button>`;
@@ -1122,9 +1128,9 @@ admin(){
 squads(){
   const H=allHolders(), hs=Object.keys(H).sort((a,b)=>(isSquad(b)-isSquad(a))||hName(a).localeCompare(hName(b)));
   const tot=hs.reduce((a,h)=>a+H[h].reduce((b,[,q])=>b+q,0),0);
-  return `<h1>Squads &amp; Issued Gear <small>USAR 301</small></h1>
+  return `<h1>Still out <small>End of shift · USAR 301</small></h1>
   <p class="sub">Everything off the truck and who has it. To hand gear out, open the item in <b>Logistics</b> and pick <b>Used</b> (or <b>Issue</b> for kits), then choose a squad or person. Anyone signed in can check gear back in.</p>
-  ${!hs.length? '<div class="empty">Nothing is issued out right now.</div>' : `<div class="muted" style="font-weight:700;margin:4px 2px 8px">${tot} piece${tot>1?'s':''} out${(()=>{ const s=hs.filter(isSquad).length, pp=hs.length-s; return (s?` · ${s} squad${s>1?'s':''}`:'')+(pp?` · ${pp} ${pp>1?'people':'person'}`:''); })()}</div>`+
+  ${!hs.length? '<div class="empty allclear">✓ Nothing out – truck is clear.</div>' : `<div class="card stillout stillsum"><b>${tot} piece${tot>1?'s':''} out</b>${(()=>{ const s=hs.filter(isSquad).length, pp=hs.length-s; return (s?` · ${s} squad${s>1?'s':''}`:'')+(pp?` · ${pp} ${pp>1?'people':'person'}`:''); })()}<div>Before you leave, tap <b>Check in</b> on each line as it comes back to the truck.</div></div>`+
   hs.map(h=>{ const its=H[h], n=its.reduce((a,[,q])=>a+q,0);
     return `<div class="sqcard"><div class="sqhead">${isSquad(h)?'<span class="sqtag">Squad</span>':'<span class="sqtag" style="background:#5b6470">Person</span>'}<b>${esc(hName(h))}</b><span class="muted" style="margin-left:auto;font-weight:700">${n} out</span></div>
       ${its.map(([i,q])=>`<div class="sqitem">${ctabSlim(i)}<div style="flex:1"><div class="nm">${isKit(i)?'<span class="kittag">KIT</span>':''}${esc(i.item)} <span class="muted">×${q}</span></div><div class="meta">${esc(i.loc)}</div></div>
@@ -1550,6 +1556,15 @@ const issuedQty = id => kitHolders(id).reduce((a,[,q])=>a+q,0);
 const plainRoom = i => Math.max(0, (Number(i.full)||0) - (Number(i.onHand)||0) - issuedQty(i.id));
 /* "Out" = below the full load, or issued to someone (Log Items shows only these for Returned / Needs replacing / Restocked) */
 const isOut = i => (Number(i.full)>0 && Number(i.onHand)<Number(i.full)) || kitHolders(i.id).length>0;
+/* Log Items ▸ Used: items this phone logged lately, then recent log entries, then gear that's out */
+const RECENT_KEY='usar301_recent_items';
+function pushRecent(ids){ try{ const cur=JSON.parse(localStorage.getItem(RECENT_KEY)||'[]'); const next=[...ids, ...cur.filter(id=>!ids.includes(id))].slice(0,24); localStorage.setItem(RECENT_KEY, JSON.stringify(next)); }catch(e){} }
+function recentItemIds(){ let stored=[]; try{ stored=JSON.parse(localStorage.getItem(RECENT_KEY)||'[]'); }catch(e){}
+  const fromLog=[], seen=new Set();
+  (S.log||[]).slice(0,120).forEach(l=>{ if(!l.id || seen.has(l.id)) return; if(['USED','RETURNED','REPLACE','RESTOCKED'].includes(l.action)){ seen.add(l.id); fromLog.push(l.id); } });
+  const outIds=S.items.filter(isOut).map(i=>i.id);
+  return [...new Set([...stored, ...fromLog, ...outIds])].filter(id=>S.items.some(i=>i.id===id)).slice(0,12);
+}
 const outCount = i => Math.max(Math.max(0,(Number(i.full)||0)-(Number(i.onHand)||0)), kitHolders(i.id).reduce((a,[,q])=>a+q,0));
 /* who currently has kits out, from the log (Issued to / Returned by in notes) */
 function kitHolders(id){
@@ -1830,6 +1845,7 @@ function itemSheet(id, opt){
 `:kit?kitHead(i)+(()=>{ const P=kitPieceState(i,'PUSE'); return `<p class="sub kitline">${esc(i.kit.map(k=>k.n+' '+P.max(k)).join(' · '))}</p>`; })():''}
     ${(()=>{ const kh=kitHolders(i.id), ph=kit?pieceHolders(i):[]; return kh.length||ph.length?`<p class="sub" style="margin-top:8px">Out with: <b>${esc([...kh.map(([n,q])=>hLabel(n)+(q>1?' ('+q+')':'')), ...ph.map(([h,pc,q])=>hLabel(h)+' – '+pc+' ×'+q)].join(', '))}</b></p>`:''; })()}
     <label class="f">Log</label>
+    ${kit&&Number(i.full)>1&&st.action!=='USED'?`<button class="btn primary block" id="kIssue" data-sa="USED" style="margin-bottom:8px">Issue whole kit (×1)</button>`:''}
     ${kit?`<div class="seg kitacts">${[['PUSE','Pull pieces'],['PRET','Put back'],['PRST','Restock']].map(([a,l])=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${l}</button>`).join('')}</div>
       <button class="btn sm kmorebtn" id="kMore" type="button">${kmoreOpen()?'Less ▴':'More ▸ whole kit · check contents'}</button>
       ${kmoreOpen()?`<div class="seg kitmore">${[['USED','Issue whole kit'],['RETURNED','Check in whole kit'],['REPLACE','Damaged / OOS'],['RESTOCKED','Restock whole kit'],['KCHK','Check kit contents']].map(([a,l])=>`<button data-sa="${a}" class="${st.action===a?'on':''}">${l}</button>`).join('')}</div>`:''}`
@@ -2102,7 +2118,7 @@ quick(){
     if(a==='REPLACE' && !Q.notes.trim()){ toast('Describe what’s damaged or why it’s out of service – required for Damaged / OOS'); const qn=$('#qNotes'); if(qn){ qn.classList.add('bad'); qn.focus(); } return; }
     const nk=NEEDS_KIND(a);
     const ok=await submit({action:a, lines, incident:nk&&Q.kind==='Incident'?Q.incident.trim():'', details:nk?Q.details.trim():'', notes:Q.notes.trim(), kind:nk?Q.kind:''});
-    if(ok){ S.quick=null; toast(`Saved ${n} item${n>1?'s':''} as ${ACTION_LABEL[a]}`); go('log'); }
+    if(ok){ pushRecent(lines.map(l=>l.id)); S.quick=null; toast(`Saved ${n} item${n>1?'s':''} as ${ACTION_LABEL[a]}`); go('log'); }
   };
 },
 restock(){
