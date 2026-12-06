@@ -2,6 +2,7 @@ import asyncio, json, os
 from playwright.async_api import async_playwright
 # Kit Put back all / Restock all: fills every piece up to what is out (the stock number) – never over;
 # Save checks again, so a put back can never go past the stock number.
+# Restock whole kit on a kit that is already on the truck refills its pieces – it never adds a 2nd kit.
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome"); errs=[]
@@ -43,5 +44,22 @@ async def main():
         check("restocked to full", await pg.evaluate(out), [])
         await pg.evaluate(f"itemSheet('{kid}',{{action:'PRET'}})"); await pg.wait_for_timeout(300)
         check("nothing out: no button", await pg.locator('#pAll').count(), 0)
+        # Restock whole kit while the kit is on the truck (photo 12/6): refill pieces, never a 2nd kit
+        await pull([{'qty':5,'piece':'Half Gussets','note':''},{'qty':2,'piece':'Full Gussets','note':''}])
+        await pg.evaluate(f"itemSheet('{kid}',{{action:'PUSE'}})"); await pg.wait_for_timeout(300)
+        await pg.click('#kMore'); await pg.wait_for_timeout(200)
+        await pg.click('.kitmore [data-sa="RESTOCKED"]'); await pg.wait_for_timeout(300)
+        check("Restock whole kit → refill pieces", "already on the truck" in await pg.inner_text('#sheet'), True)
+        check("pieces filled to stock", await pg.evaluate("[...document.querySelectorAll('[data-pv]')].map(x=>x.value)"), ['2','5'])
+        await pg.click('#pSave'); await pg.wait_for_timeout(600)
+        check("no 'more than a full load' warning", await pg.locator('.ovw').count(), 0)
+        check("kit count stays 1", await pg.evaluate(I+".onHand"), 1)
+        check("all pieces back to stock", await pg.evaluate(out), [])
+        await pg.evaluate(f"itemSheet('{kid}',{{action:'RESTOCKED'}})"); await pg.wait_for_timeout(300)
+        check("full kit: nothing to restock", "is full" in await pg.inner_text('#sheet') and await pg.locator('#pSave').count()==0, True)
+        # kit really gone from the truck: Restock whole kit still adds the kit
+        await pg.evaluate(f"(()=>{{ const d=demo.load(); d.items.find(x=>x.id==='{kid}').onHand=0; demo.save(d); }})()"); await pg.evaluate("refresh(true)"); await pg.wait_for_timeout(400)
+        await pg.evaluate(f"itemSheet('{kid}',{{action:'RESTOCKED'}})"); await pg.wait_for_timeout(300)
+        check("kit off the truck: whole-kit restock form", await pg.locator('#sSave').count(), 1)
         print("errors:", errs); await b.close()
 asyncio.run(main())

@@ -2139,6 +2139,11 @@ function itemSheet(id, opt){
   const kmoreOpen=()=>kmore||['USED','RETURNED','REPLACE','RESTOCKED','KCHK'].includes(st.action); let qty=1, note='', who='', missing=new Set(), kOpen=new Set(), rOpen=new Set(), ck={}, iss=[''], ret=null, rk={}, pq={}, pOpen=new Set(), rq={}, plain=false;
   if(opt&&opt.ret&&isKit(i)) ret=opt.ret;
   const kit=isKit(i), names=[...new Set(S.crew.map(c=>c.name))];
+  // Restock whole kit while the kit is already on the truck = refill its pieces to the stock numbers, never a 2nd kit
+  const kitOnTruck = () => kit && i.full!=null && i.full!=='' && Number(i.onHand)>=Number(i.full);
+  let kitFill=false;
+  const toPieces = () => { st.action='PRST'; kitFill=true; pfrom=undefined; const P=kitPieceState(i,'PRST'); pq={}; P.list.forEach(k=>{ const m=P.max(k); if(m>0) pq[k.n]=m; }); };
+  if(st.action==='RESTOCKED' && kitOnTruck()) toPieces();
   const hist=S.log.filter(l=>l.id===id).slice(0,5);
   const draw=()=>openSheet(`${i.color?`<span class="tag c-${esc(i.color)}" style="margin-bottom:6px">${esc(i.color)}</span>`:''}<h3>${esc(i.item)}</h3>
     <p class="sub">${esc(i.loc)} · ${esc(i.cat)}${i.spec?' · '+esc(i.spec):''}</p>
@@ -2189,9 +2194,10 @@ function itemSheet(id, opt){
         </div>`).join('') : `<div class="empty" style="padding:14px">No ${esc(i.item.toLowerCase())}s are checked out right now.</div>`}`; })()
     : kit&&['PUSE','PRET','PRST'].includes(st.action)?(()=>{ const use=st.action==='PUSE', rst=st.action==='PRST', P=kitPieceState(i,st.action,pfrom), tot=Object.values(pq).reduce((a,b)=>a+b,0), wait=P.needWho&&pfrom===undefined;
       if(use&&!P.kits) return `<div class="empty" style="padding:14px;margin-top:10px">The ${esc(i.item)} isn't on the truck right now, so there are no pieces to pull.</div>`;
-      if(!P.needWho&&!P.list.length) return `<div class="empty" style="padding:14px;margin-top:10px">${rst?'Nothing to restock – no pieces are out of this kit.':'No pieces are out of this kit right now.'}</div>`;
+      const fillNote = rst&&kitFill? `<div class="state info" style="margin-top:10px"><b>The ${esc(i.item)} is already on the truck</b><span>Restock whole kit fills its pieces back to the stock numbers – it does not add another kit.</span></div>` : '';
+      if(!P.needWho&&!P.list.length) return rst&&kitFill? fillNote.replace('state info','state ok').replace(/<b>.*<\/b>/,'<b>✓ The '+esc(i.item)+' is full</b>').replace(/<span>.*<\/span>/,'<span>Every piece is at its stock number. Nothing to restock.</span>') : `<div class="empty" style="padding:14px;margin-top:10px">${rst?'Nothing to restock – no pieces are out of this kit.':'No pieces are out of this kit right now.'}</div>`;
       const list=wait?[]:P.list, who=P.needWho?`<label class="f">Who brought them back? <span style="color:var(--miss)">(required)</span></label><div class="whoback" style="margin:0 0 10px">${Object.entries(P.tot).map(([h,n])=>`<button class="chip ${pfrom===h?'on':''}" data-pfrom="${esc(h)}">${esc(hLabel(h))} · ${n} pcs</button>`).join('')}${P.freeTot?`<button class="chip ${pfrom===''?'on':''}" data-pfrom="">Not assigned · ${P.freeTot} pcs</button>`:''}</div>${pfrom?`<div class="seg" style="margin:0 0 10px"><button class="${pused?'':'on'}" id="pBack">Brought back</button><button class="${pused?'on':''}" id="pUsed">Used up – not coming back</button></div>`:''}`:'';
-      return `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">${use?'How many of each piece were pulled out. The kit stays on the truck.':rst?'New pieces put into the kit to replace ones used up or missing.':pused&&pfrom?'Pieces used up (e.g. left in a shore). Takes them off '+esc(hLabel(pfrom))+'’s list – Restock them when they’re replaced.':'How many of each piece went back into the kit.'}</p>${who}
+      return `${fillNote}<p class="muted" style="font-size:12.5px;margin:10px 0 6px">${use?'How many of each piece were pulled out. The kit stays on the truck.':rst?'New pieces put into the kit to replace ones used up or missing.':pused&&pfrom?'Pieces used up (e.g. left in a shore). Takes them off '+esc(hLabel(pfrom))+'’s list – Restock them when they’re replaced.':'How many of each piece went back into the kit.'}</p>${who}
       ${!use&&!(pused&&pfrom)&&list.length>0?(()=>{ const all=list.reduce((a,k)=>a+P.max(k),0), full=list.every(k=>(pq[k.n]||0)===P.max(k));
         return `<button class="btn block ${full?'dark':''}" id="pAll" style="margin:0 0 8px;min-height:48px;font-weight:800">${full?'✓ ':''}${rst?'Restock all':'Put back all'} · ${all} pc${all>1?'s':''} <span class="muted" style="font-weight:600;${full?'color:inherit;opacity:.8':''}">– back to full kit, never over</span></button>`; })():''}
       ${list.length?`<div class="kitlist" style="margin-top:0">${kitBody(list,(k)=>{ const x=i.kit.indexOf(k), v=pq[k.n]||0, m=P.max(k);
@@ -2260,7 +2266,7 @@ function itemSheet(id, opt){
       const ks=$('#kSave'); if(ks) ks.onclick=()=>saveCheck(false);
       document.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{ const n=i.kit[+b.dataset.pc].n; missing.has(n)?missing.delete(n):missing.add(n); b.classList.toggle('on');
         const r=$('#retOk'); if(r) r.textContent='Confirm check-in'+(missing.size?` · ${missing.size} missing`:''); });
-      document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>{ keep(); if(st.action!==b.dataset.sa){ pq={}; plain=false; pfrom=undefined; } st.action=b.dataset.sa; draw(); });
+      document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>{ keep(); if(b.dataset.sa==='RESTOCKED' && kitOnTruck()){ toPieces(); draw(); return; } kitFill=false; if(st.action!==b.dataset.sa){ pq={}; plain=false; pfrom=undefined; } st.action=b.dataset.sa; draw(); });
       { const km=$('#kMore'); if(km) km.onclick=()=>{ keep(); kmore=!kmoreOpen(); if(!kmore && ['USED','RETURNED','REPLACE','RESTOCKED','KCHK'].includes(st.action)) st.action='PUSE'; draw(); }; }
       // issue-to field on a plain item
       bindHolderChips(()=>{ keep(); draw(); const w=$('#sWho'); if(w&&/: $/.test(w.value)){ w.focus(); w.setSelectionRange(w.value.length,w.value.length); } });
