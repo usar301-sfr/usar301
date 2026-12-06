@@ -586,10 +586,16 @@ const sndLock = (why) => `<div class="card" id="sndLock"><p style="margin:0 0 8p
   <p class="muted" style="font-size:12px;margin:8px 0 0">Your PIN is on the <b>Alert Senders</b> tab of the Google Sheet. Ask Chief Savage or Chad Lobo. Five wrong tries locks it for 15 minutes.</p></div>`;
 function wireSnd(){ const g=$('#sndGo'), p=$('#sndPin'); if(!g) return;
   const go_=async()=>{ const pin=p.value.trim(); if(!pin) return; g.disabled=true; g.textContent='Checking…';
-    try{ await api.senderLogin({name:S.me.name, pin}); S.snd={n:S.me.name, pin, ok:true}; try{ sessionStorage.setItem('usar301_snd', JSON.stringify({n:S.me.name, p:pin})); }catch(e){} render(); toast('Unlocked – you can send alerts'); }
+    try{ await api.senderLogin({name:S.me.name, pin}); S.snd={n:S.me.name, pin, ok:true}; try{ sessionStorage.setItem('usar301_snd', JSON.stringify({n:S.me.name, p:pin})); }catch(e){} render(); loadAlertFull(); toast('Unlocked – you can send alerts and see who responded'); }
     catch(e){ toast(isNetErr(e)?'No signal – try again when you have signal.':String(e.message||e)); g.disabled=false; g.textContent='Unlock'; p.select(); } };
   g.onclick=go_; p.onkeydown=e=>{ if(e.key==='Enter') go_(); }; }
 const pinErr = e => /PIN/i.test(String(e&&e.message||e));
+/* Who responded: only senders (Staff, BCs, admins) unlocked with their PIN get the names. Everyone else: counts + own answer. */
+function alertView(a, viewer){ if(viewer===true) return a; const n=String(viewer||'').trim().toLowerCase(), r=a.responses||[];
+  return {...a, responses:r.filter(x=>String(x.name).toLowerCase()===n), nResp:r.length, nHelp:r.filter(x=>x.status==='HELP').length}; }
+const seesWho = () => canSendAlert() && sndOk();
+function loadAlertFull(){ if(!seesWho()) return; api.alertResponses(sndAuth()).then(l=>{ S.alerts=l; drawAlertBar(); if(['alert','alerts'].includes(S.route)&&!busy()) render(); })
+  .catch(e=>{ if(pinErr(e)){ sndReset(); render(); } }); }
 /** a TIMER past its end time is over, on every phone, even with no signal */
 function alertLive(a, now){ now=now||Date.now(); if(a.active && a.expiresAt && new Date(a.expiresAt).getTime()<=now) return {...a, active:false, pinned:false, endedAt:a.expiresAt, endedBy:'Timer'}; return a; }
 const liveAlerts = () => alertsOn()? (S.alerts||[]).map(a=>alertLive(a)) : [];
@@ -638,7 +644,7 @@ function alertAttention(){ if(!S.me||!alertsOn()||document.hidden) return;
   if(play) alarm(play); }
 /* flashing until you answer: URGENT / PAR you have not answered, and time's up */
 const alFlash = a => (a.type==='URGENT'||a.type==='PAR') && !myResp(a) && String(a.createdBy).toLowerCase()!==S.me.name.toLowerCase();
-const respLine = a => { const n=(a.responses||[]).length, h=(a.responses||[]).filter(r=>r.status==='HELP').length;
+const respLine = a => { const n=a.nResp??(a.responses||[]).length, h=a.nHelp??(a.responses||[]).filter(r=>r.status==='HELP').length;
   return h? `${h} need${h>1?'':'s'} help · ${n} responded` : n? `${n} responded` : 'No responses yet'; };
 const myResp = a => S.me && (a.responses||[]).find(r=>r.name.toLowerCase()===S.me.name.toLowerCase());
 function drawAlertBar(){ const b=$('#alertbar'); if(!b) return; if(!S.me||!alertsOn()){ b.innerHTML=''; return; }
@@ -652,7 +658,7 @@ function drawAlertBar(){ const b=$('#alertbar'); if(!b) return; if(!S.me||!alert
     + (B?row(B,false):'');
   b.querySelectorAll('[data-alert]').forEach(x=>x.onclick=()=>openAlert(x.dataset.alert));
   b.querySelectorAll('[data-tup]').forEach(x=>x.onclick=()=>{ alDismiss(x.dataset.tup); openAlert(x.dataset.tup); }); }
-function openAlert(id){ if(timesUp().some(a=>a.id===id)) alDismiss(id); S.al.id=id; S.al.end=null; S.al.note=''; go('alert'); }
+function openAlert(id){ loadAlertFull(); if(timesUp().some(a=>a.id===id)) alDismiss(id); S.al.id=id; S.al.end=null; S.al.note=''; go('alert'); }
 /* every second: count timers down (min:sec), change colors as they run, end them, sound the alarm */
 let lastAKey='';
 setInterval(()=>{ if(!S.me||!alertsOn()) return; const acts=activeAlerts(), up=timesUp();
@@ -670,14 +676,15 @@ const demo = {
     return {items, log:[]};
   },
   save(d){ sset('usar301_demo_v61', JSON.stringify(d)); },
-  async getData(){ const d = this.load(); d.admins=['Chris Savage','Chad Lobo']; d.assign=d.assign||[]; d.alerts=this.alertList(d); d.senders=['Chris Savage','Chad Lobo'].concat((d.crew||S.crew||[]).filter(c=>String(c.shift).toLowerCase()==='staff'||String(c.pos).toLowerCase()==='bc').map(c=>c.name)); d.ticketsOpen=(d.tickets||[]).filter(x=>x.status==='New').length; return d; },
+  async getData(){ const d = this.load(); d.admins=['Chris Savage','Chad Lobo']; d.assign=d.assign||[]; d.alerts=this.alertList(d, S.me&&S.me.name); d.senders=['Chris Savage','Chad Lobo'].concat((d.crew||S.crew||[]).filter(c=>String(c.shift).toLowerCase()==='staff'||String(c.pos).toLowerCase()==='bc').map(c=>c.name)); d.ticketsOpen=(d.tickets||[]).filter(x=>x.status==='New').length; return d; },
   async submitTicket(tk){ const d=this.load(); d.tickets=d.tickets||[]; const id='T'+String(d.tickets.length+1).padStart(3,'0');
     d.tickets.unshift({id, ts:new Date().toISOString(), name:tk.name, unit:tk.unit||'', type:tk.type, where:tk.where||'', priority:tk.priority||'Normal', title:tk.title, details:tk.details||'', status:'New', reply:'', updated:'', updatedBy:''}); this.save(d); return d.tickets; },
   async getTickets(){ return this.load().tickets||[]; },
   /* crew alerts – same rules as Code.gs (apiVersion 8) */
-  alertList(d){ const now=Date.now(), cut=now-3*864e5; const all=(d.alerts||[]).map(a=>alertLive(a,now));
-    return all.filter(a=>a.active).concat(all.filter(a=>!a.active&&new Date(a.endedAt||a.createdAt).getTime()>cut).slice(0,15)); },
-  async getAlerts(){ return this.alertList(this.load()); },
+  alertList(d, viewer){ const now=Date.now(), cut=now-3*864e5; const all=(d.alerts||[]).map(a=>alertLive(a,now));
+    return all.filter(a=>a.active).concat(all.filter(a=>!a.active&&new Date(a.endedAt||a.createdAt).getTime()>cut).slice(0,15)).map(a=>alertView(a, viewer)); },
+  async getAlerts(me){ return this.alertList(this.load(), me&&me.name); },
+  async alertResponses(a){ this.sndAuth(a); return this.alertList(this.load(), true); },
   // preview only: every sender's PIN is 0000
   sndAuth(a){ if(!a||!canSendName(a.name)||String(a.pin)!=='0000') throw new Error('Wrong sender PIN, or not on the Alert Senders list'); return a.name; },
   async senderLogin(a){ this.sndAuth(a); return true; },
@@ -690,16 +697,16 @@ const demo = {
     if(pinned) d.alerts.forEach(x=>{ if(x.active&&x.pinned) Object.assign(x,{pinned:false, active:false, endedAt:now, endedBy:me.name+' (new pinned alert)'}); });
     const max=d.alerts.reduce((m,x)=>Math.max(m,Number(String(x.id).slice(1))||0),0);
     d.alerts.unshift({id:'A'+String(max+1).padStart(3,'0'), createdAt:now, createdBy:me.name, unit:me.unit||'', type, title:a.title.trim(), body:String(a.body||'').trim(), pinned, active:true, expiresAt:exp, endedAt:'', endedBy:'', responses:[]});
-    this.save(d); return this.alertList(d); },
+    this.save(d); return this.alertList(d, true); },
   async respondAlert(me,id,st,note){ const d=this.load(); const x=(d.alerts||[]).find(a=>a.id===id); if(!x) throw new Error('Alert not found');
     if(!alertLive(x).active) throw new Error('This alert has ended');
     if(!(x.type==='PAR'?['OK','HELP']:['ACK']).includes(st)) throw new Error('Unknown response');
     x.responses=(x.responses||[]).filter(r=>r.name.toLowerCase()!==me.name.toLowerCase()); x.responses.push({name:me.name, unit:me.unit||'', status:st, note:st==='HELP'?String(note||'').slice(0,200):'', at:new Date().toISOString()});
-    this.save(d); return this.alertList(d); },
+    this.save(d); return this.alertList(d, me.name); },
   async clearAlert(me,id,how){ this.sndAuth(me);
     const d=this.load(); const x=(d.alerts||[]).find(a=>a.id===id); if(!x) throw new Error('Alert not found');
     if(how==='unpin') x.pinned=false; else Object.assign(x,{pinned:false, active:false, endedAt:new Date().toISOString(), endedBy:me.name});
-    this.save(d); return this.alertList(d); },
+    this.save(d); return this.alertList(d, true); },
   async updateTicket(a,id,st,rp){ const who=this.auth(a); const d=this.load(); const x=(d.tickets||[]).find(t=>t.id===id); if(!x) throw new Error('Ticket not found'); Object.assign(x,{status:st, reply:rp||'', updated:new Date().toISOString(), updatedBy:who}); this.save(d); return d.tickets; },
   // preview only: admin PIN is 0000
   async ping(me){ if(me&&me.name){ const d=this.load(); d.pres=d.pres||{}; const o=d.pres[me.dev]&&d.pres[me.dev].name===me.name? d.pres[me.dev] : {first:Date.now()};
@@ -746,7 +753,8 @@ const api = {
   submitTicket: (tk) => LIVE ? gas('submitTicket', tk) : demo.submitTicket(tk),
   getTickets: () => LIVE ? gas('getTickets') : demo.getTickets(),
   updateTicket: (a,id,st,rp) => LIVE ? gas('updateTicket', a, id, st, rp) : demo.updateTicket(a,id,st,rp),
-  getAlerts: () => LIVE ? gas('getAlerts') : demo.getAlerts(),
+  getAlerts: () => LIVE ? gas('getAlerts', meBrief()) : demo.getAlerts(meBrief()),
+  alertResponses: (a) => LIVE ? gas('alertResponses', a) : demo.alertResponses(a),
   createAlert: (a) => LIVE ? gas('createAlert', sndAuth(), a) : demo.createAlert(sndAuth(), a),
   senderLogin: (a) => LIVE ? gas('senderLogin', a) : demo.senderLogin(a),
   respondAlert: (id,st,note) => LIVE ? gas('respondAlert', meBrief(), id, st, note) : demo.respondAlert(meBrief(), id, st, note),
@@ -862,7 +870,7 @@ async function refresh(silent){
   try{
     const d = await api.getData(); lastSync=new Date(); if(LIVE) saveDataCache(d);
     const sig = JSON.stringify([d.items.map(i=>[i.id,i.onHand,i.full,i.item,i.loc]), d.log.length, d.log[0]&&d.log[0].ts, (d.alerts||[]).map(a=>[a.id,a.active,a.pinned,(a.responses||[]).length])]);
-    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; if(LIVE) overlayPending(); S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; S.alerts=d.alerts||[]; S.senders=d.senders||null; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
+    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; if(LIVE) overlayPending(); S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; S.alerts=d.alerts||[]; S.senders=d.senders||null; loadAlertFull(); if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
     if(sig!==lastSig || !silent) S.rep.all=null;
     if(!silent || sig!==lastSig) render();
     lastSig=sig;
@@ -977,7 +985,7 @@ function meBeat(){ if(!S.me) return null; const mi=MENU.flatMap(([,l])=>l).find(
   return {name:S.me.name, unit:S.me.unit||'', dev:DEV_ID, device:DEV_NAME+(SANDBOX?' (sandbox)':''), screen: mi? mi[1] : S.route==='admin'?'Admin':S.route==='online'?"Who's Logged In":S.route,
     on: ctxReady()? (S.ctx.kind==='Training'?'🎓 ':'🚒 ')+S.ctx.details : ''}; }
 function signOut(){ const n=S.me&&S.me.name; if(S.me&&S.apiv>=6) api.signEvent('OUT').catch(()=>{}); S.me=null; sset('usar301_me','null');
-  S.adm={tab:'items', q:''}; try{ sessionStorage.removeItem('usar301_adm'); }catch(e){} sndReset();
+  S.adm={tab:'items', q:''}; try{ sessionStorage.removeItem('usar301_adm'); }catch(e){} sndReset(); S.alerts=(S.alerts||[]).map(x=>alertView(x,''));
   S.check=null; closeDrawer(); closeSheet(); S.route='home'; window.scrollTo(0,0); render(); toast((n?n+' signed out':'Signed out')); }
 function openDrawer(){ drawMenu(); $('#drawer').classList.add('open'); $('#drawerBg').style.display='block'; }
 function closeDrawer(){ $('#drawer').classList.remove('open'); $('#drawerBg').style.display='none'; }
@@ -1177,11 +1185,13 @@ alert(){
         <label class="f" for="alNote">Note for Need help (optional)</label><input class="in" id="alNote" maxlength="200" value="${esc(S.al.note)}" placeholder="e.g. Need a medic at Side C">`
       : `<div class="abtns"><button class="btn aack" data-ares="ACK">${me?'✓ Seen – tap again to update':'✓ Acknowledge'}</button></div>`}
       ${LIVE?'<p class="muted" style="font-size:12px;margin:8px 0 0">Needs signal to send.</p>':''}</div>`}
-  <h2 class="hh">Who responded · ${rs.length}</h2>
+  ${!seesWho()? `<h2 class="hh">Responses</h2><div class="card"><b>${esc(respLine(a))}</b>
+    <p class="muted" style="font-size:12.5px;margin:4px 0 0">Only senders (Staff, Battalion Chiefs, admins) see who responded.</p></div>`
+  : `<h2 class="hh">Who responded · ${rs.length}</h2>
   <div class="card" style="padding:0">${rs.length? rs.map(r=>`<div class="arow ${r.status==='HELP'?'help':''}"><div class="nm"><b>${esc(r.name)}</b><small>${esc(r.unit||'')}${r.note?' · '+esc(r.note):''}</small></div>
       <span class="st ${r.status==='HELP'?'':'ok'}">${stl[r.status]||esc(r.status)}</span><small class="muted">${esc(hhmm(new Date(r.at)))}</small></div>`).join('')
-    : '<div class="empty" style="border:0;padding:16px">No one has responded yet.</div>'}</div>
-  ${snd&&a.active&&!sndOk()?`<h2 class="hh">Sender controls</h2>${sndLock('to clear or end this alert')}`:''}
+    : '<div class="empty" style="border:0;padding:16px">No one has responded yet.</div>'}</div>`}
+  ${snd&&!sndOk()?`<h2 class="hh">Sender controls</h2>${sndLock(a.active?'to see who responded and to clear or end this alert':'to see who responded')}`:''}
   ${snd&&a.active&&sndOk()?`<h2 class="hh">Sender controls</h2><div class="card">
     ${a.pinned?`<div class="abtns"><button class="btn" data-aclr="unpin">📌 Unpin</button><button class="btn" data-aclr="end">${S.al.end==='end'?'Tap again: Clear alert':'Clear alert'}</button></div>`
      : `<button class="btn block" data-aclr="end" style="min-height:52px;font-weight:800;${par||a.type==='URGENT'?'border-color:var(--miss);color:var(--miss)':''}">${S.al.end==='end'?'Tap again: '+endLbl:endLbl}</button>`}
@@ -2364,7 +2374,7 @@ alert(){
   document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>go(b.dataset.go2));
   const n=$('#alNote'); if(n) n.oninput=()=>{ S.al.note=n.value; };
   document.querySelectorAll('[data-ares]').forEach(b=>b.onclick=async()=>{ const st=b.dataset.ares; b.disabled=true;
-    try{ S.alerts=await api.respondAlert(S.al.id, st, st==='HELP'?S.al.note.trim():''); S.al.note=''; render();
+    try{ S.alerts=await api.respondAlert(S.al.id, st, st==='HELP'?S.al.note.trim():''); S.al.note=''; render(); loadAlertFull();
       toast(st==='HELP'?'Sent: you need help':st==='OK'?'Sent: you are OK':'Sent: seen'); }
     catch(e){ b.disabled=false; toast(isNetErr(e)?'No signal – your answer was not sent. Try again when you have signal.':'Not sent: '+(e.message||e)); } });
   document.querySelectorAll('[data-aclr]').forEach(b=>b.onclick=async()=>{ const how=b.dataset.aclr;

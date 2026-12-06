@@ -15,7 +15,7 @@ const tabs={
 const cache={}; const CacheService={getScriptCache:()=>({get:k=>cache[k]||null, put:(k,v)=>{cache[k]=v;}, remove:k=>{delete cache[k];}})};
 const ctx=vm.createContext({console, CacheService, LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
   SpreadsheetApp:{getActive:()=>({getSheetByName:n=>tabs[n]||null, insertSheet:n=>(tabs[n]=sheet([]))})}});
-vm.runInContext(src+'\n;globalThis.__t={createAlert,respondAlert,clearAlert,getAlerts,senderNames_,senderAuth_};',ctx);
+vm.runInContext(src+'\n;globalThis.__t={createAlert,respondAlert,clearAlert,getAlerts,senderNames_,senderAuth_,readAlerts_,API_FNS};',ctx);
 const T=ctx.__t, errs=[];
 const check=(l,got,want)=>{ console.log(l, JSON.stringify(got)); if(JSON.stringify(got)!==JSON.stringify(want)) errs.push(l+' expected '+JSON.stringify(want)); };
 const throws=(l,fn,re)=>{ try{ fn(); errs.push(l+' did not throw'); console.log(l,'NO ERROR'); }catch(e){ console.log(l,'->',e.message); if(!re.test(e.message)) errs.push(l+' wrong error '+e.message); } };
@@ -40,7 +40,12 @@ check('INFO pinned', radio.pinned, true);
 L=T.respondAlert(me('Brett Medlock'), par.id, 'OK');
 L=T.respondAlert(me('William Porter'), par.id, 'HELP', 'Trapped hand');
 L=T.respondAlert(me('Brett Medlock'), par.id, 'HELP', 'changed');
-const p2=L.find(a=>a.id===par.id);
+const mine=L.find(a=>a.id===par.id);
+check('crew answer: sees own answer + counts only', [mine.responses.map(r=>r.name), mine.nResp, mine.nHelp], [['Brett Medlock'],2,2]);
+check('crew getData view: no other names', T.getAlerts({name:'William Porter'}).find(a=>a.id===par.id).responses.map(r=>r.name), ['William Porter']);
+check('nobody signed in: no names', T.getAlerts().find(a=>a.id===par.id).responses.length, 0);
+throws('responses list needs a sender PIN', ()=>T.API_FNS.alertResponses({name:'Brett Medlock',pin:''}), /Wrong sender PIN/);
+const p2=T.API_FNS.alertResponses(me('John Kahler')).find(a=>a.id===par.id);
 check('responses (one per name)', p2.responses.map(r=>r.name+':'+r.status).sort(), ['Brett Medlock:HELP','William Porter:HELP']);
 check('still active for everyone', p2.active, true);
 throws('ACK on PAR', ()=>T.respondAlert(me('X'), par.id, 'ACK'), /Unknown response/);

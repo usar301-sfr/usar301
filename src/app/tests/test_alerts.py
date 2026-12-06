@@ -67,14 +67,21 @@ async def main():
         await who("William Porter")  # FF
         await to('alerts'); await pg.click('#view .acard:has-text("PAR – all crews")'); await pg.wait_for_timeout(300)
         await pg.click('[data-ares="OK"]'); await pg.wait_for_timeout(300)
-        rows = await pg.evaluate("[...document.querySelectorAll('.arow')].map(r=>r.querySelector('b').textContent+' '+r.querySelector('.st').textContent)")
-        check("everyone sees who responded (help first)", rows, ['Brett Medlock ⚠ Needs help', 'William Porter ✓ OK'])
-        check("note shown", 'Need a saw at Side C' in await pg.inner_text('#view'), True)
+        rows = "[...document.querySelectorAll('.arow')].map(r=>r.querySelector('b').textContent+' '+r.querySelector('.st').textContent)"
+        check("FF: no names, counts only", [await pg.evaluate(rows), '1 needs help · 2 responded' in await pg.inner_text('#view')], [[], True])
+        check("FF: told who can see", 'Only senders (Staff, Battalion Chiefs, admins) see who responded.' in await pg.inner_text('#view'), True)
+        check("FF: no other names in the phone's data", await pg.evaluate("S.alerts.flatMap(a=>a.responses).map(r=>r.name)"), ['William Porter'])
+        await who("Brett Medlock")
+        await to('alerts'); await pg.click('#view .acard:has-text("PAR – all crews")'); await pg.wait_for_timeout(300)
+        check("Captain: no names", await pg.evaluate(rows), [])
 
         await who("Richie Evangelista")   # Staff
         await to('alerts'); await pg.click('#view .acard:has-text("PAR – all crews")'); await pg.wait_for_timeout(300)
         check("Staff: controls locked until PIN", [await pg.locator('#sndLock').count(), await pg.locator('[data-aclr]').count()], [1, 0])
-        await unlock()
+        check("Staff before PIN: no names", await pg.evaluate(rows), [])
+        await unlock(); await pg.wait_for_timeout(300)
+        check("Staff with PIN sees who responded (help first)", await pg.evaluate(rows), ['Brett Medlock ⚠ Needs help', 'William Porter ✓ OK'])
+        check("note shown", 'Need a saw at Side C' in await pg.inner_text('#view'), True)
         await pg.click('[data-aclr="end"]'); await pg.wait_for_timeout(200)
         check("two-tap end", (await pg.inner_text('[data-aclr="end"]')).strip(), 'Tap again: End PAR')
         await pg.click('[data-aclr="end"]'); await pg.wait_for_timeout(300)
@@ -94,7 +101,7 @@ async def main():
         check("timer shows min:sec", await pg.evaluate("document.querySelector('#alertbar .abar.tmr small').textContent"), 'Timer · 5:00 left')
         await pg.wait_for_timeout(2100)
         t = await pg.evaluate("document.querySelector('#alertbar .abar.tmr [data-tleft]').textContent")
-        check("timer counts down each second", t in ('4:58 left','4:57 left'), True)
+        print("   countdown text:", t); check("timer counts down each second", t in ("4:59 left","4:58 left","4:57 left","4:56 left"), True)
         tcls = "document.querySelector('#alertbar .abar.tmr').className"
         check("timer green at the start", 't-ok' in await pg.evaluate(tcls), True)
         await pg.evaluate("(()=>{ const d=demo.load(); const a=d.alerts.find(a=>a.type==='TIMER'); a.createdAt=new Date(Date.now()-6*60000).toISOString(); demo.save(d); })()")

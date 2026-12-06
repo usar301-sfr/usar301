@@ -89,7 +89,8 @@ const API_FNS = {
   submitTicket: (t) => submitTicket(t),
   getTickets: () => getTickets(),
   updateTicket: (auth, id, status, reply) => updateTicket(auth, id, status, reply),
-  getAlerts: () => getAlerts(),
+  getAlerts: (me) => getAlerts(me),
+  alertResponses: (auth) => { senderAuth_(auth); return readAlerts_(true); },
   senderLogin: (auth) => { senderAuth_(auth); return true; },
   createAlert: (me, a) => createAlert(me, a),
   respondAlert: (me, id, status, note) => respondAlert(me, id, status, note),
@@ -193,7 +194,7 @@ function getData(me) {
   ensureTabs_();
   if (me && me.name) seen_(me);
   return { items: readInventory_(), log: readLog_(300), crew: readCrew_(), admins: readAdmins_().map(a => a.name),
-    assign: readAssign_(), ticketsOpen: readTickets_().filter(x => x.status === 'New').length, alerts: readAlerts_(), senders: senderNames_(), serverTime: new Date().toISOString(), apiVersion: 8 };
+    assign: readAssign_(), ticketsOpen: readTickets_().filter(x => x.status === 'New').length, alerts: readAlerts_(me && me.name), senders: senderNames_(), serverTime: new Date().toISOString(), apiVersion: 8 };
 }
 
 /* ---------- Admins (PIN-protected) and section assignments ---------- */
@@ -747,15 +748,22 @@ function alertObj_(r, now) {
   if (a.active && a.expiresAt && new Date(a.expiresAt).getTime() <= now) { a.active = false; a.pinned = false; a.endedAt = a.expiresAt; a.endedBy = 'Timer'; }
   return a;
 }
-/** Active alerts plus alerts ended in the last 3 days (max 15), newest first. */
-function readAlerts_() {
+/** Who responded is for senders only (Staff, BCs, admins – with their PIN). Everyone else gets the counts and their own answer. */
+function alertView_(a, viewer) {
+  if (viewer === true) return a;
+  const n = String(viewer || '').trim().toLowerCase();
+  return Object.assign({}, a, { responses: a.responses.filter(r => String(r.name).toLowerCase() === n),
+    nResp: a.responses.length, nHelp: a.responses.filter(r => r.status === 'HELP').length });
+}
+/** Active alerts plus alerts ended in the last 3 days (max 15), newest first. viewer: a name (counts + own answer) or true (full list). */
+function readAlerts_(viewer) {
   const sh = SpreadsheetApp.getActive().getSheetByName(ALERTS); if (!sh) return [];
   const now = Date.now(), cut = now - 3 * 864e5;
   const all = alertRows_(sh).filter(r => String(r[0]).trim()).map(r => alertObj_(r, now)).reverse();
   const ended = all.filter(a => !a.active && new Date(a.endedAt || a.createdAt).getTime() > cut).slice(0, 15);
-  return all.filter(a => a.active).concat(ended);
+  return all.filter(a => a.active).concat(ended).map(a => alertView_(a, viewer));
 }
-function getAlerts() { ensureTabs_(); return readAlerts_(); }
+function getAlerts(me) { ensureTabs_(); return readAlerts_(me && me.name); }
 function createAlert(me, a) {
   ensureTabs_();
   const who = clean_(senderAuth_(me), 60);
@@ -774,7 +782,7 @@ function createAlert(me, a) {
     sh.getRange(sh.getLastRow() + 1, 1, 1, ALERT_HEADERS.length).setValues([[id, now, who, clean_(me.unit, 60), type, clean_(title, 120), clean_(a.body, 1000),
       pinned, true, exp, '', '', '[]']]);
   } finally { lock.releaseLock(); }
-  return readAlerts_();
+  return readAlerts_(true);
 }
 /** Anyone signed in: ACK (INFO / CONDITION / URGENT / TIMER) or OK / HELP (PAR). Personal only – the alert stays up for everyone. */
 function respondAlert(me, id, status, note) {
@@ -791,7 +799,7 @@ function respondAlert(me, id, status, note) {
     resp.push({ name: name, unit: clean_(me.unit, 60), status: status, note: status === 'HELP' ? clean_(note, 200) : '', at: new Date().toISOString() });
     sh.getRange(i + 2, 13).setValue(JSON.stringify(resp));
   } finally { lock.releaseLock(); }
-  return readAlerts_();
+  return readAlerts_(name);
 }
 /** Senders only. how = 'end' (clear / end PAR / stop a timer) or 'unpin' (stays active, leaves the pinned slot). */
 function clearAlert(me, id, how) {
@@ -804,5 +812,5 @@ function clearAlert(me, id, how) {
     if (how === 'unpin') sh.getRange(i + 2, 8).setValue(false);
     else sh.getRange(i + 2, 8, 1, 5).setValues([[false, false, rows[i][9], new Date(), who]]);
   } finally { lock.releaseLock(); }
-  return readAlerts_();
+  return readAlerts_(true);
 }
