@@ -15,18 +15,29 @@ async def main():
             await pg.click("#siManual"); await pg.fill("#siName", name); await pg.click("#siGo"); await pg.wait_for_timeout(900)
         bar = "[...document.querySelectorAll('#alertbar .abar')].map(x=>x.className.replace('abar ','')+': '+x.querySelector('b').textContent)"
         async def to(r): await pg.evaluate(f"go('{r}')"); await pg.wait_for_timeout(300)
+        async def unlock(pin='0000'):
+            await pg.fill('#sndPin', pin); await pg.click('#sndGo'); await pg.wait_for_timeout(300)
 
         await who("Brett Medlock")   # Captain
         await to('alerts')
         check("captain: no send form", await pg.locator('#alSend').count(), 0)
         check("captain: told who sends", 'Staff, Battalion Chiefs and admins send alerts' in await pg.inner_text('#view'), True)
+        check("captain: no PIN box", await pg.locator('#sndPin').count(), 0)
         check("captain: empty state", '✓ No active alerts' in await pg.inner_text('#view'), True)
         await pg.evaluate("openDrawer()"); await pg.wait_for_timeout(200)
         check("menu has Alerts", await pg.locator('#drawer [data-route="alerts"]').count(), 1); await pg.evaluate("closeDrawer()")
 
         await who("John Kahler")     # Battalion Chief
         await to('alerts')
-        check("BC: send form", await pg.locator('#alSend').count(), 1)
+        check("BC: locked until PIN", [await pg.locator('#sndLock').count(), await pg.locator('#alSend').count()], [1, 0])
+        await unlock('1234')
+        check("BC: wrong PIN stays locked", await pg.locator('#alSend').count(), 0)
+        await unlock()
+        check("BC: send form after PIN", await pg.locator('#alSend').count(), 1)
+        await pg.evaluate("S.snd={n:'John Kahler',pin:'9',ok:true}")   # PIN changed on the Sheet since unlock
+        await pg.fill('#alTitle', 'x'); await pg.click('#alSend'); await pg.wait_for_timeout(300)
+        check("bad PIN on send: locks again", await pg.locator('#sndLock').count(), 1)
+        await unlock()
         await pg.fill('#alTitle', 'Ops on 8-TAC 2'); await pg.check('#alPin'); await pg.click('#alSend'); await pg.wait_for_timeout(400)
         await pg.click('[data-alt="PAR"]'); await pg.wait_for_timeout(150)
         check("PAR: no pin box", await pg.locator('#alPin').count(), 0)
@@ -57,6 +68,8 @@ async def main():
 
         await who("Richie Evangelista")   # Staff
         await to('alerts'); await pg.click('#view .acard:has-text("PAR – all crews")'); await pg.wait_for_timeout(300)
+        check("Staff: controls locked until PIN", [await pg.locator('#sndLock').count(), await pg.locator('[data-aclr]').count()], [1, 0])
+        await unlock()
         await pg.click('[data-aclr="end"]'); await pg.wait_for_timeout(200)
         check("two-tap end", (await pg.inner_text('[data-aclr="end"]')).strip(), 'Tap again: End PAR')
         await pg.click('[data-aclr="end"]'); await pg.wait_for_timeout(300)
@@ -64,11 +77,14 @@ async def main():
         await pg.click('[data-aclr="end"]'); await pg.click('[data-aclr="end"]'); await pg.wait_for_timeout(300)
         check("after end: only pinned", await pg.evaluate(bar), ['pin: Ops on 8-TAC 2'])
         await pg.click('#alertbar .abar.pin'); await pg.wait_for_timeout(300)
+        check("unlock lasts for this session", await pg.locator('#sndLock').count(), 0)
         await pg.click('[data-aclr="unpin"]'); await pg.wait_for_timeout(300)
         check("unpinned radio moves to slot B", await pg.evaluate(bar), ['info: Ops on 8-TAC 2'])
 
+        await who("Johnathan Knapp")   # Training Captain, Staff
+        await to('alerts'); check("Knapp (Staff) is a sender", await pg.locator('#sndLock').count(), 1)
         await who("Chad Lobo")       # admin, roster CAPT
-        await to('alerts'); check("admin (CAPT on roster) can send", await pg.locator('#alSend').count(), 1)
+        await to('alerts'); await unlock(); check("admin (CAPT on roster) can send", await pg.locator('#alSend').count(), 1)
         await pg.click('[data-alt="TIMER"]'); await pg.click('[data-almin="5"]'); await pg.fill('#alTitle', 'Rotate shoring crews'); await pg.click('#alSend'); await pg.wait_for_timeout(400)
         check("timer in slot B with time left", await pg.evaluate("document.querySelector('#alertbar .abar.tmr small').textContent"), 'Timer · 5 minutes left')
         # time passes: move the end time into the past

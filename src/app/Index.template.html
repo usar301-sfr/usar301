@@ -561,8 +561,23 @@ const alertsOn = () => !LIVE || S.apiv>=8;
 const meBrief = () => ({name:S.me?S.me.name:'', unit:S.me&&S.me.unit||''});
 function canSendName(name){ const n=String(name||'').trim().toLowerCase(); if(!n) return false;
   if((S.admins||[]).some(a=>a.toLowerCase()===n)) return true;
+  if(Array.isArray(S.senders)) return S.senders.some(a=>String(a).toLowerCase()===n);   // the Sheet's Alert Senders tab
   return (S.crew||[]).some(c=>String(c.name).toLowerCase()===n && (String(c.shift).toLowerCase()==='staff' || String(c.pos).toLowerCase()==='bc')); }
 const canSendAlert = () => !!S.me && alertsOn() && canSendName(S.me.name);
+/* Senders unlock once per session with their PIN (an admin already unlocked with the admin PIN counts) */
+const sndOk = () => !!S.me && ((S.snd.ok && S.snd.n===S.me.name) || (S.adm && S.adm.ok && S.adm.n===S.me.name));
+const sndAuth = () => ({...meBrief(), pin: S.snd.ok && S.snd.n===S.me.name ? S.snd.pin : (S.adm&&S.adm.pin)||''});
+function sndReset(){ S.snd={}; try{ sessionStorage.removeItem('usar301_snd'); }catch(e){} }
+const sndLock = (why) => `<div class="card" id="sndLock"><p style="margin:0 0 8px"><b>🔒 Enter your sender PIN ${esc(why)}</b></p>
+  <div style="display:flex;gap:8px"><input class="in" id="sndPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" style="flex:1;min-width:0">
+  <button class="btn primary" id="sndGo" style="min-width:110px">Unlock</button></div>
+  <p class="muted" style="font-size:12px;margin:8px 0 0">Your PIN is on the <b>Alert Senders</b> tab of the Google Sheet. Ask Chief Savage or Chad Lobo. Five wrong tries locks it for 15 minutes.</p></div>`;
+function wireSnd(){ const g=$('#sndGo'), p=$('#sndPin'); if(!g) return;
+  const go_=async()=>{ const pin=p.value.trim(); if(!pin) return; g.disabled=true; g.textContent='Checking…';
+    try{ await api.senderLogin({name:S.me.name, pin}); S.snd={n:S.me.name, pin, ok:true}; try{ sessionStorage.setItem('usar301_snd', JSON.stringify({n:S.me.name, p:pin})); }catch(e){} render(); toast('Unlocked – you can send alerts'); }
+    catch(e){ toast(isNetErr(e)?'No signal – try again when you have signal.':String(e.message||e)); g.disabled=false; g.textContent='Unlock'; p.select(); } };
+  g.onclick=go_; p.onkeydown=e=>{ if(e.key==='Enter') go_(); }; }
+const pinErr = e => /PIN/i.test(String(e&&e.message||e));
 /** a TIMER past its end time is over, on every phone, even with no signal */
 function alertLive(a, now){ now=now||Date.now(); if(a.active && a.expiresAt && new Date(a.expiresAt).getTime()<=now) return {...a, active:false, pinned:false, endedAt:a.expiresAt, endedBy:'Timer'}; return a; }
 const liveAlerts = () => alertsOn()? (S.alerts||[]).map(a=>alertLive(a)) : [];
@@ -596,7 +611,7 @@ const demo = {
     return {items, log:[]};
   },
   save(d){ sset('usar301_demo_v61', JSON.stringify(d)); },
-  async getData(){ const d = this.load(); d.admins=['Chris Savage','Chad Lobo']; d.assign=d.assign||[]; d.alerts=this.alertList(d); d.ticketsOpen=(d.tickets||[]).filter(x=>x.status==='New').length; return d; },
+  async getData(){ const d = this.load(); d.admins=['Chris Savage','Chad Lobo']; d.assign=d.assign||[]; d.alerts=this.alertList(d); d.senders=['Chris Savage','Chad Lobo'].concat((d.crew||S.crew||[]).filter(c=>String(c.shift).toLowerCase()==='staff'||String(c.pos).toLowerCase()==='bc').map(c=>c.name)); d.ticketsOpen=(d.tickets||[]).filter(x=>x.status==='New').length; return d; },
   async submitTicket(tk){ const d=this.load(); d.tickets=d.tickets||[]; const id='T'+String(d.tickets.length+1).padStart(3,'0');
     d.tickets.unshift({id, ts:new Date().toISOString(), name:tk.name, unit:tk.unit||'', type:tk.type, where:tk.where||'', priority:tk.priority||'Normal', title:tk.title, details:tk.details||'', status:'New', reply:'', updated:'', updatedBy:''}); this.save(d); return d.tickets; },
   async getTickets(){ return this.load().tickets||[]; },
@@ -604,7 +619,10 @@ const demo = {
   alertList(d){ const now=Date.now(), cut=now-3*864e5; const all=(d.alerts||[]).map(a=>alertLive(a,now));
     return all.filter(a=>a.active).concat(all.filter(a=>!a.active&&new Date(a.endedAt||a.createdAt).getTime()>cut).slice(0,15)); },
   async getAlerts(){ return this.alertList(this.load()); },
-  async createAlert(me,a){ if(!canSendName(me&&me.name)) throw new Error('Only Staff, Battalion Chiefs and admins can send alerts');
+  // preview only: every sender's PIN is 0000
+  sndAuth(a){ if(!a||!canSendName(a.name)||String(a.pin)!=='0000') throw new Error('Wrong sender PIN, or not on the Alert Senders list'); return a.name; },
+  async senderLogin(a){ this.sndAuth(a); return true; },
+  async createAlert(me,a){ this.sndAuth(me);
     const type=String(a.type||'').toUpperCase(); if(!ALERT_PRI.includes(type)) throw new Error('Pick an alert type');
     if(!String(a.title||'').trim()) throw new Error('A title is required');
     const pinned=!!a.pinned&&(type==='INFO'||type==='CONDITION'); let exp='';
@@ -619,7 +637,7 @@ const demo = {
     if(!(x.type==='PAR'?['OK','HELP']:['ACK']).includes(st)) throw new Error('Unknown response');
     x.responses=(x.responses||[]).filter(r=>r.name.toLowerCase()!==me.name.toLowerCase()); x.responses.push({name:me.name, unit:me.unit||'', status:st, note:st==='HELP'?String(note||'').slice(0,200):'', at:new Date().toISOString()});
     this.save(d); return this.alertList(d); },
-  async clearAlert(me,id,how){ if(!canSendName(me&&me.name)) throw new Error('Only Staff, Battalion Chiefs and admins can clear alerts');
+  async clearAlert(me,id,how){ this.sndAuth(me);
     const d=this.load(); const x=(d.alerts||[]).find(a=>a.id===id); if(!x) throw new Error('Alert not found');
     if(how==='unpin') x.pinned=false; else Object.assign(x,{pinned:false, active:false, endedAt:new Date().toISOString(), endedBy:me.name});
     this.save(d); return this.alertList(d); },
@@ -670,9 +688,10 @@ const api = {
   getTickets: () => LIVE ? gas('getTickets') : demo.getTickets(),
   updateTicket: (a,id,st,rp) => LIVE ? gas('updateTicket', a, id, st, rp) : demo.updateTicket(a,id,st,rp),
   getAlerts: () => LIVE ? gas('getAlerts') : demo.getAlerts(),
-  createAlert: (a) => LIVE ? gas('createAlert', meBrief(), a) : demo.createAlert(meBrief(), a),
+  createAlert: (a) => LIVE ? gas('createAlert', sndAuth(), a) : demo.createAlert(sndAuth(), a),
+  senderLogin: (a) => LIVE ? gas('senderLogin', a) : demo.senderLogin(a),
   respondAlert: (id,st,note) => LIVE ? gas('respondAlert', meBrief(), id, st, note) : demo.respondAlert(meBrief(), id, st, note),
-  clearAlert: (id,how) => LIVE ? gas('clearAlert', meBrief(), id, how) : demo.clearAlert(meBrief(), id, how),
+  clearAlert: (id,how) => LIVE ? gas('clearAlert', sndAuth(), id, how) : demo.clearAlert(sndAuth(), id, how),
   weather: (lat,lon) => LIVE ? gas('getWeather', lat, lon) : wxDirect(lat,lon),
   place: (q) => LIVE ? gas('searchPlace', q) : fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&countryCode=US&name='+encodeURIComponent(q)).then(r=>r.json())
 };
@@ -689,7 +708,7 @@ async function wxDirect(lat,lon){
 function syncMe(){ if(!S.me||!S.crew) return; const c=S.crew.find(c=>c.name===S.me.name); if(!c) return;
   const u=c.shift==='Staff'||!c.shift? c.unit : `${c.unit} · ${c.shift} Shift`; if(u!==S.me.unit){ S.me.unit=u; S.me.shift=c.shift; sset('usar301_me', JSON.stringify(S.me)); } }
 const CTX_KEEP = 5*24*3600e3;   // a call / training stays 'going' until 5 days with no entries (multi-day events)
-const S = { alerts:[], al:{id:null, form:{type:'INFO', title:'', body:'', pinned:false, mins:30, at:''}, end:null, note:''}, pres:{data:null, loading:false, more:false, at:0}, tk:{list:null, loading:false, filter:'open', form:{type:'Idea', where:'Whole app', priority:'Normal', title:'', details:''}}, hist:{tab:'Incident', q:'', ev:null}, adm:(()=>{ try{ const s=JSON.parse(sessionStorage.getItem('usar301_adm')||'null'); return s? {n:s.n, pin:s.p, ok:true, tab:'items', q:''} : {tab:'items', q:''}; }catch(e){ return {tab:'items', q:''}; } })(), ctx:(()=>{ try{ const c=JSON.parse(localStorage.getItem('usar301_ctx')||'null'); if(c&&c.kind&&Date.now()-(c.ts||0)<CTX_KEEP) return {action:'USED', kind:c.kind, details:c.details||'', incident:c.incident||''}; }catch(e){} return {action:'USED', kind:'', details:'', incident:''}; })(), items:[], log:[], me: (()=>{ const m=JSON.parse(sget('usar301_me')||'null'); if(m && m.unit===undefined) m.unit=''; return m; })(), route:'home',
+const S = { alerts:[], senders:null, snd:(()=>{ try{ const x=JSON.parse(sessionStorage.getItem('usar301_snd')||'null'); return x? {n:x.n, pin:x.p, ok:true} : {}; }catch(e){ return {}; } })(), al:{id:null, form:{type:'INFO', title:'', body:'', pinned:false, mins:30, at:''}, end:null, note:''}, pres:{data:null, loading:false, more:false, at:0}, tk:{list:null, loading:false, filter:'open', form:{type:'Idea', where:'Whole app', priority:'Normal', title:'', details:''}}, hist:{tab:'Incident', q:'', ev:null}, adm:(()=>{ try{ const s=JSON.parse(sessionStorage.getItem('usar301_adm')||'null'); return s? {n:s.n, pin:s.p, ok:true, tab:'items', q:''} : {tab:'items', q:''}; }catch(e){ return {tab:'items', q:''}; } })(), ctx:(()=>{ try{ const c=JSON.parse(localStorage.getItem('usar301_ctx')||'null'); if(c&&c.kind&&Date.now()-(c.ts||0)<CTX_KEEP) return {action:'USED', kind:c.kind, details:c.details||'', incident:c.incident||''}; }catch(e){} return {action:'USED', kind:'', details:'', incident:''}; })(), items:[], log:[], me: (()=>{ const m=JSON.parse(sget('usar301_me')||'null'); if(m && m.unit===undefined) m.unit=''; return m; })(), route:'home',
   inv:{q:'', cat:'All', st:'All'}, logf:{q:'', a:'All'}, quick:null, check:null, crew:CREW_SEED,
   wx:{loc:(()=>{ try{ return JSON.parse(sget('usar301_wx')||'null'); }catch(e){ return null; } })() || {lat:33.0185, lon:-80.1756, name:'Summerville, SC', src:'default'}, data:null, at:0, loading:false, err:'', msg:'', results:null},
   rep:{charge:(()=>{ try{ return localStorage.getItem('usar301_charge')||'board'; }catch(e){ return 'board'; } })(), mode:'range', ev:'', from:new Date().getFullYear()+'-01-01', to:'', kind:'All', all:null, loading:false, err:''} };
@@ -784,7 +803,7 @@ async function refresh(silent){
   try{
     const d = await api.getData(); lastSync=new Date(); if(LIVE) saveDataCache(d);
     const sig = JSON.stringify([d.items.map(i=>[i.id,i.onHand,i.full,i.item,i.loc]), d.log.length, d.log[0]&&d.log[0].ts, (d.alerts||[]).map(a=>[a.id,a.active,a.pinned,(a.responses||[]).length])]);
-    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; if(LIVE) overlayPending(); S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; S.alerts=d.alerts||[]; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
+    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; if(LIVE) overlayPending(); S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; S.alerts=d.alerts||[]; S.senders=d.senders||null; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
     if(sig!==lastSig || !silent) S.rep.all=null;
     if(!silent || sig!==lastSig) render();
     lastSig=sig;
@@ -792,7 +811,7 @@ async function refresh(silent){
   catch(e){
     // No signal: start from the inventory saved on this phone (live only), so the app still works on scene
     const c = LIVE && !S.items.length ? loadDataCache() : null;
-    if(c){ S.items=c.items; S.log=c.log; S.apiv=c.apiVersion||1; overlayPending(); S.admins=c.admins||[]; S.assign=c.assign||[]; S.ticketsOpen=c.ticketsOpen||0; S.alerts=c.alerts||[]; if(c.crew&&c.crew.length){ S.crew=c.crew; syncMe(); } render(); }
+    if(c){ S.items=c.items; S.log=c.log; S.apiv=c.apiVersion||1; overlayPending(); S.admins=c.admins||[]; S.assign=c.assign||[]; S.ticketsOpen=c.ticketsOpen||0; S.alerts=c.alerts||[]; S.senders=c.senders||null; if(c.crew&&c.crew.length){ S.crew=c.crew; syncMe(); } render(); }
     const when = c && c.savedAt ? ' · last synced '+hhmm(new Date(c.savedAt)) : '';
     setStatus('off','Offline'+when); if(!silent && !c) toast('Could not load: '+(e.message||e)); }
 }
@@ -899,7 +918,7 @@ function meBeat(){ if(!S.me) return null; const mi=MENU.flatMap(([,l])=>l).find(
   return {name:S.me.name, unit:S.me.unit||'', dev:DEV_ID, device:DEV_NAME+(SANDBOX?' (sandbox)':''), screen: mi? mi[1] : S.route==='admin'?'Admin':S.route==='online'?"Who's Logged In":S.route,
     on: ctxReady()? (S.ctx.kind==='Training'?'🎓 ':'🚒 ')+S.ctx.details : ''}; }
 function signOut(){ const n=S.me&&S.me.name; if(S.me&&S.apiv>=6) api.signEvent('OUT').catch(()=>{}); S.me=null; sset('usar301_me','null');
-  S.adm={tab:'items', q:''}; try{ sessionStorage.removeItem('usar301_adm'); }catch(e){}
+  S.adm={tab:'items', q:''}; try{ sessionStorage.removeItem('usar301_adm'); }catch(e){} sndReset();
   S.check=null; closeDrawer(); closeSheet(); S.route='home'; window.scrollTo(0,0); render(); toast((n?n+' signed out':'Signed out')); }
 function openDrawer(){ drawMenu(); $('#drawer').classList.add('open'); $('#drawerBg').style.display='block'; }
 function closeDrawer(){ $('#drawer').classList.remove('open'); $('#drawerBg').style.display='none'; }
@@ -1058,7 +1077,7 @@ alerts(){
       <p>${a.active? (a.type==='TIMER'?'<b>'+timeLeft(a)+'</b> · ':'')+esc(respLine(a))+(me?' · <b>you: '+(me.status==='ACK'?'seen':me.status==='OK'?'OK':'need help')+'</b>':'')
         : 'Ended '+esc(fmtTime(a.endedAt))+(a.endedBy?' · '+esc(a.endedBy):'')} · from ${esc(a.createdBy)}</p></button>`; };
   const F=S.al.form, canPin=F.type==='INFO'||F.type==='CONDITION';
-  const form = canSendAlert()? `<h2 class="hh">Send an alert</h2><div class="card" id="alForm">
+  const form = canSendAlert()&&!sndOk()? `<h2 class="hh">Send an alert</h2>${sndLock('to send alerts')}` : canSendAlert()? `<h2 class="hh">Send an alert</h2><div class="card" id="alForm">
     <label class="f" style="margin-top:0">Type</label>
     <div class="seg" style="flex-wrap:wrap">${ALERT_PRI.slice().reverse().map(k=>`<button data-alt="${k}" class="${F.type===k?'on':''}">${ALERT_T[k].ic} ${ALERT_T[k].l}</button>`).join('')}</div>
     <p class="muted" style="font-size:12.5px;margin:6px 0 0">${{INFO:'Standing information, e.g. radio channels.',CONDITION:'A condition everyone must know, e.g. heat, weather, a hazard on scene.',URGENT:'Act now. Shows in red at the top of every screen.',TIMER:'Counts down and ends by itself, e.g. crew rotation, rehab.',PAR:'Everyone taps OK or Need help. Stays up until you end it.'}[F.type]}</p>
@@ -1070,7 +1089,7 @@ alerts(){
     <div style="height:12px"></div><button class="btn primary block" id="alSend" style="min-height:54px;font-size:17px">Send to crew</button>
     <p class="muted" style="font-size:12px;margin:8px 0 0">Sent as ${esc(S.me.name)}. Shows on every phone with the app open.</p></div>` : '';
   return `<h1>Alerts <small>USAR 301</small></h1>
-  <p class="sub">Messages for the crew. Open one to respond and to see who responded.${canSendAlert()?'':' Staff, Battalion Chiefs and admins send alerts.'}</p>
+  <p class="sub">Messages for the crew. Open one to respond and to see who responded.${canSendAlert()?'':' Staff, Battalion Chiefs and admins send alerts, with a PIN.'}</p>
   ${act.length? '' : '<div class="state ok"><b>✓ No active alerts</b><span>New alerts show here and at the top of every screen.</span></div>'}
   ${pin.map(a=>card(a,'pinned')).join('')}${rest.map(a=>card(a,'')).join('')}
   ${form}
@@ -1098,7 +1117,8 @@ alert(){
   <div class="card" style="padding:0">${rs.length? rs.map(r=>`<div class="arow ${r.status==='HELP'?'help':''}"><div class="nm"><b>${esc(r.name)}</b><small>${esc(r.unit||'')}${r.note?' · '+esc(r.note):''}</small></div>
       <span class="st ${r.status==='HELP'?'':'ok'}">${stl[r.status]||esc(r.status)}</span><small class="muted">${esc(hhmm(new Date(r.at)))}</small></div>`).join('')
     : '<div class="empty" style="border:0;padding:16px">No one has responded yet.</div>'}</div>
-  ${snd&&a.active?`<h2 class="hh">Sender controls</h2><div class="card">
+  ${snd&&a.active&&!sndOk()?`<h2 class="hh">Sender controls</h2>${sndLock('to clear or end this alert')}`:''}
+  ${snd&&a.active&&sndOk()?`<h2 class="hh">Sender controls</h2><div class="card">
     ${a.pinned?`<div class="abtns"><button class="btn" data-aclr="unpin">📌 Unpin</button><button class="btn" data-aclr="end">${S.al.end==='end'?'Tap again: Clear alert':'Clear alert'}</button></div>`
      : `<button class="btn block" data-aclr="end" style="min-height:52px;font-weight:800;${par||a.type==='URGENT'?'border-color:var(--miss);color:var(--miss)':''}">${S.al.end==='end'?'Tap again: '+endLbl:endLbl}</button>`}
     <p class="muted" style="font-size:12px;margin:8px 0 0">${a.pinned?'Unpin keeps it as an active alert. Clear ends it for everyone.':'Ends it for everyone. Responses stay on the record.'}</p></div>`:''}
@@ -2247,6 +2267,7 @@ closeout(){
     S.roArm=null; b.disabled=true; const ok=await submit({action:'REOPENED', lines:[], kind:e.kind, details:e.details, incident:e.incident||'', notes:''}); if(ok) toast(e.details+' reopened'); });
 },
 alerts(){
+  wireSnd();
   document.querySelectorAll('#view [data-alert]').forEach(x=>x.onclick=()=>openAlert(x.dataset.alert));
   const F=S.al.form, keep=()=>{ const a=$('#alTitle'), b=$('#alBody'), p=$('#alPin'), t=$('#alAt'); if(a) F.title=a.value; if(b) F.body=b.value; if(p) F.pinned=p.checked; if(t) F.at=t.value; };
   ['#alTitle','#alBody','#alPin','#alAt'].forEach(q=>{ const e=$(q); if(e) e.oninput=e.onchange=keep; });
@@ -2262,9 +2283,10 @@ alerts(){
     sd.disabled=true; sd.textContent='Sending…';
     try{ S.alerts=await api.createAlert({type:F.type, title:F.title.trim(), body:F.body.trim(), pinned:F.pinned&&['INFO','CONDITION'].includes(F.type), expiresAt:exp});
       S.al.form={type:'INFO', title:'', body:'', pinned:false, mins:30, at:''}; render(); window.scrollTo(0,0); toast('Alert sent to the crew'); }
-    catch(e){ toast(isNetErr(e)?'No signal – the alert was not sent. Try again when you have signal.':'Not sent: '+(e.message||e)); sd.disabled=false; sd.textContent='Send to crew'; } };
+    catch(e){ toast(isNetErr(e)?'No signal – the alert was not sent. Try again when you have signal.':'Not sent: '+(e.message||e)); sd.disabled=false; sd.textContent='Send to crew'; if(pinErr(e)){ sndReset(); render(); } } };
 },
 alert(){
+  wireSnd();
   document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>go(b.dataset.go2));
   const n=$('#alNote'); if(n) n.oninput=()=>{ S.al.note=n.value; };
   document.querySelectorAll('[data-ares]').forEach(b=>b.onclick=async()=>{ const st=b.dataset.ares; b.disabled=true;
@@ -2275,7 +2297,7 @@ alert(){
     if(how==='end' && S.al.end!=='end'){ S.al.end='end'; render(); setTimeout(()=>{ if(S.al.end==='end'){ S.al.end=null; if(S.route==='alert') render(); } },4000); return; }
     b.disabled=true;
     try{ S.alerts=await api.clearAlert(S.al.id, how); S.al.end=null; render(); toast(how==='unpin'?'Unpinned':'Alert ended for everyone'); }
-    catch(e){ b.disabled=false; toast(isNetErr(e)?'No signal – not changed. Try again when you have signal.':'Not changed: '+(e.message||e)); } });
+    catch(e){ b.disabled=false; toast(isNetErr(e)?'No signal – not changed. Try again when you have signal.':'Not changed: '+(e.message||e)); if(pinErr(e)){ sndReset(); render(); } } });
 },
 tickets(){
   const T=S.tk, f=T.form, keep=()=>{ const a=$('#tkTitle'), b=$('#tkDet'), c=$('#tkWhere'), d=$('#tkPri'); if(a) f.title=a.value; if(b) f.details=b.value; if(c) f.where=c.value; if(d) f.priority=d.value; };
