@@ -100,13 +100,25 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .abar.cond,.abar.tmr{background:var(--short-bg);color:var(--short-ink);border-left:5px solid var(--short)}
 .abar.urg,.abar.par{background:var(--alarm);color:#fff;border-left:5px solid var(--miss-ink)}
 .abar:active{filter:brightness(.93)}
+.abar.tmr.t-ok{background:var(--ok-bg);color:var(--ok-ink);border-left-color:var(--ok)}
+.abar.tmr.t-hot{background:var(--alarm);color:#fff;border-left-color:var(--miss-ink)}
+.abar.tup{background:var(--alarm);color:#fff;border-left:5px solid var(--miss-ink)}
+.abar.done.urg,.abar.done.par{background:var(--miss-bg);color:var(--miss-ink)}
+.abar.done.par.okd{background:var(--ok-bg);color:var(--ok-ink);border-left-color:var(--ok)}
+.abar.done.par.helpd{background:var(--alarm);color:#fff}
+.abar.done.info,.abar.done.cond{opacity:.85}
+@keyframes aflash{0%,49%{background:var(--alarm);color:#fff}50%,100%{background:#fff;color:var(--alarm)}}
+.abar.flash{animation:aflash 1s infinite}
+.aleft.t-ok{color:var(--ok-ink)}.aleft.t-warn{color:var(--short-ink)}.aleft.t-hot{color:var(--miss)}
+.aleft.t-up{color:var(--miss);animation:aflash 1s infinite;display:inline-block;padding:2px 10px;border-radius:8px}
+.aleft small{font-size:16px}
 .atype{display:inline-block;font-family:var(--head);font-weight:700;letter-spacing:.5px;text-transform:uppercase;font-size:13px;padding:3px 9px;border-radius:999px;background:var(--btn);color:var(--ink)}
 .atype.urg,.atype.par{background:var(--alarm);color:#fff}.atype.cond,.atype.tmr{background:var(--short-bg);color:var(--short-ink)}.atype.info{background:var(--info-bg);color:var(--info-ink)}
 .acard{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;margin:0 0 10px}
 .acard.hot{border:2px solid var(--miss);background:var(--miss-bg2)}.acard.pinned{border-left:5px solid var(--info)}.acard.ended{opacity:.7}
 .acard h3{margin:6px 0 2px;font-size:18px}.acard p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
 .adet h2{margin:8px 0 4px;font-size:24px;line-height:1.15}.adet .abody{white-space:pre-wrap;font-size:16px;margin:8px 0}
-.aleft{font-family:var(--head);font-size:26px;font-weight:700;color:var(--short-ink);margin:6px 0 0}
+.aleft{font-family:var(--head);font-size:40px;letter-spacing:.5px;font-variant-numeric:tabular-nums;font-weight:700;color:var(--short-ink);margin:6px 0 0}
 .abtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.abtns .btn{min-height:58px;font-size:17px;font-weight:800}
 .btn.aok{background:var(--go);border-color:var(--go);color:#fff}.btn.ahelp{background:var(--alarm);border-color:var(--alarm);color:#fff}.btn.aack{grid-column:1/-1;background:var(--sel);border-color:var(--sel);color:#fff}
 .arow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.arow:last-child{border-bottom:0}
@@ -586,21 +598,68 @@ const byPri = (a,b) => ALERT_PRI.indexOf(a.type)-ALERT_PRI.indexOf(b.type) || St
 const slotA = () => activeAlerts().filter(a=>a.pinned).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
 const slotB = () => activeAlerts().filter(a=>!a.pinned).sort(byPri)[0] || null;
 const hotAlerts = () => activeAlerts().filter(a=>a.type==='URGENT'||a.type==='PAR');
-function timeLeft(a){ const ms=new Date(a.expiresAt).getTime()-Date.now(); if(!(ms>0)) return 'Time is up';
-  const m=Math.ceil(ms/60000); if(m<=1) return 'Less than 1 minute left'; if(m<60) return m+' minutes left';
-  const h=Math.floor(m/60), r=m%60; return h+' hour'+(h>1?'s':'')+(r?' '+r+' min':'')+' left'; }
+const msLeft = a => new Date(a.expiresAt).getTime()-Date.now();
+/* 12:34 · 1:05:09 – minutes and seconds */
+function mmss(a){ const t=Math.max(0,Math.ceil(msLeft(a)/1000)), h=Math.floor(t/3600), m=Math.floor(t%3600/60), sec=t%60, p=n=>String(n).padStart(2,'0');
+  return h? `${h}:${p(m)}:${p(sec)}` : `${m}:${p(sec)}`; }
+function timeLeft(a){ return msLeft(a)>0 ? mmss(a)+' left' : 'Time is up'; }
+/* timer colors: green → amber at half time → red in the last fifth (or last minute) → flashing at zero */
+function tStage(a){ const left=msLeft(a), tot=Math.max(1,new Date(a.expiresAt).getTime()-new Date(a.createdAt).getTime());
+  return left<=0? 'up' : (left<=60000 || left/tot<=0.2)? 'hot' : left/tot<=0.5? 'warn' : 'ok'; }
+/* Time's up: a TIMER that ended by itself in the last 10 min keeps flashing on this phone until someone here taps it */
+const AL_DISMISS='usar301_alert_dismiss';
+const alDismissed = () => { try{ return JSON.parse(localStorage.getItem(AL_DISMISS)||'[]'); }catch(e){ return []; } };
+function alDismiss(id){ try{ localStorage.setItem(AL_DISMISS, JSON.stringify([id,...alDismissed().filter(x=>x!==id)].slice(0,50))); }catch(e){} }
+const timesUp = () => liveAlerts().filter(a=>a.type==='TIMER' && !a.active && a.endedBy==='Timer' && Date.now()-new Date(a.endedAt).getTime()<10*60000 && !alDismissed().includes(a.id));
+/* Alarm sound + vibration (phone must have the app open – no sound when the app is closed or the screen is locked) */
+const AL_SOUND='usar301_alert_sound';
+const soundOn = () => { try{ return localStorage.getItem(AL_SOUND)!=='off'; }catch(e){ return true; } };
+let actx=null;
+function audioUnlock(){ try{ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }catch(e){} }
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev, audioUnlock, {passive:true}));
+const AL_TONES = { URGENT:[[880,.18],[0,.1],[880,.18],[0,.1],[880,.18]], PAR:[[660,.16],[990,.22],[0,.12],[660,.16],[990,.22]],
+  TIMER:[[1000,.15],[0,.08],[1000,.15],[0,.08],[1000,.15],[0,.08],[1000,.3]], INFO:[[660,.14],[880,.18]] };
+function alarm(kind, force){ if(!force && !soundOn()) return; let at=0;
+  try{ audioUnlock(); if(actx){ const t0=actx.currentTime+.02;
+    (AL_TONES[kind]||AL_TONES.INFO).forEach(([hz,d])=>{ if(hz){ const o=actx.createOscillator(), g=actx.createGain(); o.type=kind==='INFO'?'sine':'square'; o.frequency.value=hz;
+      g.gain.setValueAtTime(kind==='INFO'?.18:.28, t0+at); g.gain.setValueAtTime(0, t0+at+d); o.connect(g); g.connect(actx.destination); o.start(t0+at); o.stop(t0+at+d+.02); } at+=d; }); } }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate(kind==='INFO'?[150]:[300,120,300,120,300]); }catch(e){} }
+/* new alert → sound once; URGENT / PAR not answered on this phone → again every 60 s; time's up → every 30 s until tapped */
+const AL_HEARD='usar301_alert_heard';
+function alertAttention(){ if(!S.me||!alertsOn()||document.hidden) return;
+  let h={}; try{ h=JSON.parse(localStorage.getItem(AL_HEARD)||'{}'); }catch(e){}
+  const now=Date.now(), mine=a=>String(a.createdBy).toLowerCase()===S.me.name.toLowerCase(); let play=null, changed=false;
+  const want=(k,every,kind)=>{ if(!h[k] || (every && now-h[k]>=every)){ h[k]=now; changed=true; if(!play || ALERT_PRI.indexOf(kind)<ALERT_PRI.indexOf(play)) play=kind; } };
+  activeAlerts().forEach(a=>{ if(mine(a)){ if(!h[a.id]){ h[a.id]=now; changed=true; } return; }
+    const loud=(a.type==='URGENT'||a.type==='PAR') && !myResp(a);
+    want(a.id, loud?60000:0, a.type==='URGENT'||a.type==='PAR'?a.type:'INFO'); });
+  timesUp().forEach(a=>want(a.id+':end', 30000, 'TIMER'));
+  if(changed){ Object.keys(h).forEach(k=>{ if(now-h[k]>2*864e5) delete h[k]; }); try{ localStorage.setItem(AL_HEARD, JSON.stringify(h)); }catch(e){} }
+  if(play) alarm(play); }
+/* flashing until you answer: URGENT / PAR you have not answered, and time's up */
+const alFlash = a => (a.type==='URGENT'||a.type==='PAR') && !myResp(a) && String(a.createdBy).toLowerCase()!==S.me.name.toLowerCase();
 const respLine = a => { const n=(a.responses||[]).length, h=(a.responses||[]).filter(r=>r.status==='HELP').length;
   return h? `${h} need${h>1?'':'s'} help · ${n} responded` : n? `${n} responded` : 'No responses yet'; };
 const myResp = a => S.me && (a.responses||[]).find(r=>r.name.toLowerCase()===S.me.name.toLowerCase());
 function drawAlertBar(){ const b=$('#alertbar'); if(!b) return; if(!S.me||!alertsOn()){ b.innerHTML=''; return; }
-  const row=(a,pin)=>{ const t=ALERT_T[a.type]||ALERT_T.INFO;
-    return `<button class="abar ${pin?'pin':t.c}" data-alert="${esc(a.id)}"><span class="aic">${pin?'📌':t.ic}</span><span class="atx"><b>${esc(a.title)}</b><small>${pin?'Pinned · ':''}${t.l}${a.type==='TIMER'?' · '+timeLeft(a):''}</small></span><span class="acnt">${a.type==='PAR'||(a.responses||[]).length?esc(respLine(a))+' ':''}›</span></button>`; };
-  const A=slotA(), B=slotB(); b.innerHTML=(A?row(A,true):'')+(B?row(B,false):'');
-  b.querySelectorAll('[data-alert]').forEach(x=>x.onclick=()=>openAlert(x.dataset.alert)); }
-function openAlert(id){ S.al.id=id; S.al.end=null; S.al.note=''; go('alert'); }
-/* timers count down and end on their own – redraw every 15 s while one is running */
-setInterval(()=>{ if(!activeAlerts().length && !$('#alertbar')?.innerHTML) return; drawAlertBar();
-  if(['alert','alerts'].includes(S.route) && !busy()) render(); }, 15000);
+  const youTxt={ACK:'✓ You: seen',OK:'✓ You: OK',HELP:'⚠ You: need help'};
+  const row=(a,pin)=>{ const t=ALERT_T[a.type]||ALERT_T.INFO, me=myResp(a);
+    const cls = pin? 'pin' : t.c + (a.type==='TIMER'? ' t-'+tStage(a) : '') + (me&&!pin? ' done'+(me.status==='OK'?' okd':me.status==='HELP'?' helpd':'') : '') + (alFlash(a)? ' flash' : '');
+    return `<button class="abar ${cls}" data-alert="${esc(a.id)}"><span class="aic">${pin?'📌':t.ic}</span><span class="atx"><b>${esc(a.title)}</b><small>${pin?'Pinned · ':''}${me&&!pin?youTxt[me.status]+' · ':''}${t.l}${a.type==='TIMER'?` · <span data-tleft="${esc(a.id)}">${timeLeft(a)}</span>`:''}</small></span><span class="acnt">${a.type==='PAR'||(a.responses||[]).length?esc(respLine(a))+' ':''}›</span></button>`; };
+  const up=timesUp()[0];
+  const A=slotA(), B=slotB(); b.innerHTML=(A?row(A,true):'')
+    + (up? `<button class="abar tup flash" data-tup="${esc(up.id)}"><span class="aic">⏱️</span><span class="atx"><b>TIME'S UP – ${esc(up.title)}</b><small>Tap to stop the alarm</small></span><span class="acnt">›</span></button>` : '')
+    + (B?row(B,false):'');
+  b.querySelectorAll('[data-alert]').forEach(x=>x.onclick=()=>openAlert(x.dataset.alert));
+  b.querySelectorAll('[data-tup]').forEach(x=>x.onclick=()=>{ alDismiss(x.dataset.tup); openAlert(x.dataset.tup); }); }
+function openAlert(id){ if(timesUp().some(a=>a.id===id)) alDismiss(id); S.al.id=id; S.al.end=null; S.al.note=''; go('alert'); }
+/* every second: count timers down (min:sec), change colors as they run, end them, sound the alarm */
+let lastAKey='';
+setInterval(()=>{ if(!S.me||!alertsOn()) return; const acts=activeAlerts(), up=timesUp();
+  const key=JSON.stringify([acts.map(a=>a.id+':'+(a.type==='TIMER'?tStage(a):'')+':'+(myResp(a)?myResp(a).status:'')), up.map(a=>a.id)]);
+  if(key!==lastAKey){ const first=!lastAKey; lastAKey=key; drawAlertBar(); if(!first && ['alert','alerts','home'].includes(S.route) && !busy()) render(); }
+  document.querySelectorAll('[data-tleft]').forEach(el=>{ const a=acts.find(x=>x.id===el.dataset.tleft); if(a) el.textContent = el.dataset.big? mmss(a) : timeLeft(a); });
+  alertAttention(); }, 1000);
 
 const demo = {
   load(){
@@ -1074,7 +1133,7 @@ alerts(){
     return `<button class="card acard ${cls} ${a.active&&(a.type==='URGENT'||a.type==='PAR')?'hot':''}" data-alert="${esc(a.id)}">
       <span class="atype ${t.c}">${t.ic} ${t.l}</span>${a.pinned?' <span class="atype info">📌 Pinned</span>':''}
       <h3>${esc(a.title)}</h3>
-      <p>${a.active? (a.type==='TIMER'?'<b>'+timeLeft(a)+'</b> · ':'')+esc(respLine(a))+(me?' · <b>you: '+(me.status==='ACK'?'seen':me.status==='OK'?'OK':'need help')+'</b>':'')
+      <p>${a.active? (a.type==='TIMER'?`<b data-tleft="${esc(a.id)}">${timeLeft(a)}</b> · `:'')+esc(respLine(a))+(me?' · <b>you: '+(me.status==='ACK'?'seen':me.status==='OK'?'OK':'need help')+'</b>':'')
         : 'Ended '+esc(fmtTime(a.endedAt))+(a.endedBy?' · '+esc(a.endedBy):'')} · from ${esc(a.createdBy)}</p></button>`; };
   const F=S.al.form, canPin=F.type==='INFO'||F.type==='CONDITION';
   const form = canSendAlert()&&!sndOk()? `<h2 class="hh">Send an alert</h2>${sndLock('to send alerts')}` : canSendAlert()? `<h2 class="hh">Send an alert</h2><div class="card" id="alForm">
@@ -1090,6 +1149,10 @@ alerts(){
     <p class="muted" style="font-size:12px;margin:8px 0 0">Sent as ${esc(S.me.name)}. Shows on every phone with the app open.</p></div>` : '';
   return `<h1>Alerts <small>USAR 301</small></h1>
   <p class="sub">Messages for the crew. Open one to respond and to see who responded.${canSendAlert()?'':' Staff, Battalion Chiefs and admins send alerts, with a PIN.'}</p>
+  <div class="card alsnd"><div class="row" style="gap:10px;flex-wrap:wrap"><b style="flex:1;min-width:150px">🔔 Alarm sound on this phone</b>
+    <div class="seg" style="margin:0">${[['on','On'],['off','Off']].map(([k,l])=>`<button data-alsnd="${k}" class="${(soundOn()?'on':'off')===k?'on':''}">${l}</button>`).join('')}</div>
+    <button class="btn" id="alTest">Test</button></div>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Sounds and flashes for new alerts, unanswered Urgent / PAR, and when a timer runs out. The app must be open – a phone can't sound when the app is closed or the screen is locked.</p></div>
   ${act.length? '' : '<div class="state ok"><b>✓ No active alerts</b><span>New alerts show here and at the top of every screen.</span></div>'}
   ${pin.map(a=>card(a,'pinned')).join('')}${rest.map(a=>card(a,'')).join('')}
   ${form}
@@ -1106,7 +1169,8 @@ alert(){
   <h2>${esc(a.title)}</h2>
   ${a.body?`<div class="abody">${esc(a.body)}</div>`:''}
   <p class="muted" style="margin:4px 0">From ${esc(a.createdBy)}${a.unit?' · '+esc(a.unit):''} · ${esc(fmtTime(a.createdAt))}</p>
-  ${a.type==='TIMER'&&a.active?`<div class="aleft">⏱️ ${timeLeft(a)}</div><p class="muted" style="margin:0">Ends at ${esc(hhmm(new Date(a.expiresAt)))}</p>`:''}
+  ${a.type==='TIMER'&&a.active?`<div class="aleft t-${tStage(a)}">⏱️ <span data-tleft="${esc(a.id)}" data-big="1">${mmss(a)}</span> <small>left</small></div><p class="muted" style="margin:0">Ends at ${esc(hhmm(new Date(a.expiresAt)))}</p>`:''}
+  ${a.type==='TIMER'&&!a.active&&a.endedBy==='Timer'?`<div class="aleft t-up">⏱️ Time's up</div>`:''}
   ${!a.active?`<div class="state"><b>This alert has ended</b><span>${esc(fmtTime(a.endedAt))}${a.endedBy?' · '+esc(a.endedBy):''}</span></div>`
    : `<div class="card" style="margin-top:12px">${me?`<p style="margin:0 0 4px"><b>You: ${stl[me.status]}</b> at ${esc(hhmm(new Date(me.at)))}${me.note?' – '+esc(me.note):''}</p>`:`<p style="margin:0 0 4px"><b>${par?'Tap OK or Need help.':'Tap to show you have seen this.'}</b></p>`}
       ${par?`<div class="abtns"><button class="btn aok" data-ares="OK">✓ OK</button><button class="btn ahelp" data-ares="HELP">⚠ Need help</button></div>
@@ -2118,6 +2182,8 @@ function itemSheet(id, opt){
       if(!P.needWho&&!P.list.length) return `<div class="empty" style="padding:14px;margin-top:10px">${rst?'Nothing to restock – no pieces are out of this kit.':'No pieces are out of this kit right now.'}</div>`;
       const list=wait?[]:P.list, who=P.needWho?`<label class="f">Who brought them back? <span style="color:var(--miss)">(required)</span></label><div class="whoback" style="margin:0 0 10px">${Object.entries(P.tot).map(([h,n])=>`<button class="chip ${pfrom===h?'on':''}" data-pfrom="${esc(h)}">${esc(hLabel(h))} · ${n} pcs</button>`).join('')}${P.freeTot?`<button class="chip ${pfrom===''?'on':''}" data-pfrom="">Not assigned · ${P.freeTot} pcs</button>`:''}</div>${pfrom?`<div class="seg" style="margin:0 0 10px"><button class="${pused?'':'on'}" id="pBack">Brought back</button><button class="${pused?'on':''}" id="pUsed">Used up – not coming back</button></div>`:''}`:'';
       return `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">${use?'How many of each piece were pulled out. The kit stays on the truck.':rst?'New pieces put into the kit to replace ones used up or missing.':pused&&pfrom?'Pieces used up (e.g. left in a shore). Takes them off '+esc(hLabel(pfrom))+'’s list – Restock them when they’re replaced.':'How many of each piece went back into the kit.'}</p>${who}
+      ${!use&&!(pused&&pfrom)&&list.length>0?(()=>{ const all=list.reduce((a,k)=>a+P.max(k),0), full=list.every(k=>(pq[k.n]||0)===P.max(k));
+        return `<button class="btn block ${full?'dark':''}" id="pAll" style="margin:0 0 8px;min-height:48px;font-weight:800">${full?'✓ ':''}${rst?'Restock all':'Put back all'} · ${all} pc${all>1?'s':''} <span class="muted" style="font-weight:600;${full?'color:inherit;opacity:.8':''}">– back to full kit, never over</span></button>`; })():''}
       ${list.length?`<div class="kitlist" style="margin-top:0">${kitBody(list,(k)=>{ const x=i.kit.indexOf(k), v=pq[k.n]||0, m=P.max(k);
         return `<div class="kr pcrow ${v?'on':''}"><span class="nm" style="flex:1">${esc(k.n)}<span class="pcav">${use?`${m} in kit`:rst?`${m} to restock`:`${m} out`}</span></span>
           <div class="stepper"><button data-pm="${x}" ${v?'':'disabled'}>−</button><input data-pv="${x}" inputmode="numeric" value="${v}"><button data-pp="${x}" ${v<m?'':'disabled'}>+</button></div></div>`; },pOpen,k=>pq[k.n]?'ok':undefined,'psk')}</div>`:''}
@@ -2214,7 +2280,13 @@ function itemSheet(id, opt){
         document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>setq(+b.dataset.pm,(pq[i.kit[+b.dataset.pm].n]||0)-1));
         document.querySelectorAll('[data-pv]').forEach(n=>n.onchange=()=>setq(+n.dataset.pv,n.value));
         document.querySelectorAll('[data-psk]').forEach(b=>b.onclick=()=>{ keep(); const g=b.dataset.psk; pOpen.has(g)?pOpen.delete(g):pOpen.add(g); draw(); });
-        const ps=$('#pSave'); if(ps) ps.onclick=async()=>{ keep(); const ent=Object.entries(pq).filter(([,q])=>q>0); if(!ent.length) return;
+        // Put back all / Restock all: every piece up to what is out (its stock number) – never more
+        { const pa=$('#pAll'); if(pa) pa.onclick=()=>{ keep(); const L=P.list, full=L.every(k=>(pq[k.n]||0)===max(k));
+          pq={}; if(!full) L.forEach(k=>{ const m=max(k); if(m>0) pq[k.n]=m; }); draw(); }; }
+        const ps=$('#pSave'); if(ps) ps.onclick=async()=>{ keep();
+          // check again at save (the log may have synced since the screen opened): never more than the stock number
+          if(!use){ const P2=kitPieceState(i,st.action,pfrom); Object.keys(pq).forEach(n=>{ const k=i.kit.find(x=>x.n===n), m=k?P2.max(k):0; if(pq[n]>m) pq[n]=m; if(!pq[n]) delete pq[n]; }); }
+          const ent=Object.entries(pq).filter(([,q])=>q>0); if(!ent.length){ draw(); return; }
           if(P.needWho && pfrom===undefined){ toast('Pick who brought them back'); return; }
           let kind=st.kind, details=st.details, incident=st.incident;
           const gone = !use && !rst && pused && !!pfrom;   // assigned pieces used up – off their list, still out of the kit
@@ -2268,6 +2340,8 @@ closeout(){
 },
 alerts(){
   wireSnd();
+  document.querySelectorAll('[data-alsnd]').forEach(b=>b.onclick=()=>{ try{ localStorage.setItem(AL_SOUND, b.dataset.alsnd); }catch(e){} if(b.dataset.alsnd==='on') alarm('INFO'); render(); });
+  { const t=$('#alTest'); if(t) t.onclick=()=>alarm('URGENT', true); }
   document.querySelectorAll('#view [data-alert]').forEach(x=>x.onclick=()=>openAlert(x.dataset.alert));
   const F=S.al.form, keep=()=>{ const a=$('#alTitle'), b=$('#alBody'), p=$('#alPin'), t=$('#alAt'); if(a) F.title=a.value; if(b) F.body=b.value; if(p) F.pinned=p.checked; if(t) F.at=t.value; };
   ['#alTitle','#alBody','#alPin','#alAt'].forEach(q=>{ const e=$(q); if(e) e.oninput=e.onchange=keep; });
