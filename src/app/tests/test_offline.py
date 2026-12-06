@@ -109,7 +109,7 @@ async def section_cache(b, base):
     check("cache: status says Offline:", 'Offline' in await pg.inner_text('#status'), True)
     await ctx.close()
 
-TOAST = "📶 No signal – saved on this phone. It'll send automatically."
+TOAST = "📶 Saved on this phone – will send when signal returns."
 async def sub(pg, iid, qty, action='USED', note=''):
     n = json.dumps(note)
     await pg.evaluate(f"window.__r=undefined; submit({{action:'{action}', lines:[{{id:'{iid}', qty:{qty}, note:{n}}}], kind:'Training', details:'Off test', incident:'', notes:''}}).then(v=>window.__r=v); 0")
