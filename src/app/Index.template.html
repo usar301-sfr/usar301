@@ -716,7 +716,7 @@ async function submit(entry){
 /* ---------- navigation ---------- */
 const MENU = [
   ['Truck', [['home','Overview','🏠'],['inventory','Logistics','📦'],['checkoff','Check-Off','✅'],['share','Share the app (QR code)','📱']]],
-  ['On scene', [['quick','Log Used / Returned','📝'],['shore','Shore Builder','🔨'],['squads','Squads & Issued Gear','👥'],['weather','Weather','🌦️']]],
+  ['On scene', [['quick','Log Used / Returned','📝'],['shore','Shore Builder','🔨'],['squads','Still out','👥'],['weather','Weather','🌦️']]],
   ['Records', [['closeout','Close Out a Call / Training','🏁'],['history','History','📜'],['restock','Restock List','🛒'],['log','Activity Log','🗂️'],['reports','Reports','📊']]],
   ['Help', [['tickets','Ideas & Issues','💡'],['cuts','Shoring Cut Sheet','📐'],['help','How to use','❓']]]
 ];
@@ -1064,7 +1064,7 @@ tickets(){
   const T=S.tk; if(S.apiv<4) return `<h1>Ideas &amp; Issues</h1><div class="empty">This needs the latest Google update. Ask Chief Savage or Chad Lobo.</div>`;
   if(!T.list&&!T.loading){ loadTickets(); }
   const f=T.form, types=[['Idea','💡'],['Problem','🐞'],['Inventory fix','📦'],['Question','❓']];
-  const where=['Whole app','Overview','Logistics','Check-Off','Log Used / Returned','Shore Builder','Squads & Issued Gear','History','Restock List','Reports','Admin','Truck / equipment'];
+  const where=['Whole app','Overview','Logistics','Check-Off','Log Used / Returned','Shore Builder','Still out (Squads & Issued Gear)','History','Restock List','Reports','Admin','Truck / equipment'];
   const stc={New:'tk-new',Reviewing:'tk-rev',Planned:'tk-plan',Done:'tk-done',"Won't do":'tk-no'};
   const mine=x=>S.me&&x.name.toLowerCase()===S.me.name.toLowerCase(), open=x=>!['Done',"Won't do"].includes(x.status);
   const list=(T.list||[]).filter(x=> T.filter==='open'?open(x) : T.filter==='mine'?mine(x) : T.filter==='done'?!open(x) : true);
@@ -1752,7 +1752,7 @@ function closeWizard(e){ if(!e) return; let step=1, a1=false, a2=false, note='';
       <div class="muted" style="font-size:13px;margin-bottom:12px">${e.kind}${e.incident?' · #'+esc(e.incident):''} · ${dayTxt(e)}${e.n} entr${e.n===1?'y':'ies'} · ${e.who.size} ${e.who.size===1?'person':'people'}</div>`;
     let body='';
     if(step===1) body=`<label class="f" style="margin-top:0">Gear still out</label>${out.n? `<div class="card" style="padding:8px 12px;border-color:#e3a21a;background:#fffaf0">${out.list.map(x=>`<div style="padding:3px 0">${x.q} × ${esc(x.item)} <span class="muted">– ${esc(hLabel(x.h))}</span></div>`).join('')}</div>
-        <p class="muted" style="font-size:13px">Check these in first (Squads &amp; Issued Gear), or close anyway and they stay listed in History as never returned.</p>` : `<div class="card" style="padding:10px 12px;background:#eef8f0;border-color:#1f7a3a">✅ Everything issued has been checked back in.</div>`}
+        <p class="muted" style="font-size:13px">Check these in first (menu ▸ Still out), or close anyway and they stay listed in History as never returned.</p>` : `<div class="card" style="padding:10px 12px;background:#eef8f0;border-color:#1f7a3a">✅ Everything issued has been checked back in.</div>`}
       <div style="height:10px"></div><button class="btn primary block" id="cwNext">Next</button>${out.n?'<button class="btn block" id="cwSquads" style="margin-top:8px">Go check gear in</button>':''}`;
     if(step===2) body=`<label class="chk"><input type="checkbox" id="cwA1" ${a1?'checked':''}> Everything used is logged (lumber, nails, blades, consumables)</label>
       <label class="chk"><input type="checkbox" id="cwA2" ${a2?'checked':''}> ${out.n?`I know ${out.n} item${out.n>1?'s are':' is'} still out`:'All gear is back on the truck'}</label>

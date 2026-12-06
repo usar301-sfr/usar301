@@ -58,5 +58,7 @@ async def main():
         check("squads summary:", '1 piece out' in v and 'tap Check in on each line' in v, True)
         check("check in still works:", await pg.locator('[data-ci="Jake Perry"]').count(), 1)
         await pg.screenshot(path="s_stillout.png")
+        await pg.evaluate("openDrawer()"); await pg.wait_for_timeout(300)
+        check("menu item says Still out:", await pg.evaluate("document.querySelector('#drawer [data-route=\"squads\"] .mtx').textContent"), 'Still out')
         print("errors:", errs); await b.close()
 asyncio.run(main())
