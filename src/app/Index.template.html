@@ -24,7 +24,7 @@
   --ok-ink:#1b5e20; --ok-line:#9fd3a6; --short-bg2:#fff8e6; --short-ink:#7a4b00; --short-line:#f0d49a;
   --miss-bg2:#fdf3f2; --miss-ink:#9b1c13; --miss-line:#eba8a2;
   --info:#3b6fb6; --info-bg:#e8f1fb; --info-bg2:#f3f7fd; --info-ink:#173f73; --info-line:#b9cde8; --trn-bg:#efeaff; --trn-ink:#4a33a0;
-  --shadow:0 1px 2px rgba(16,24,32,.06),0 6px 16px rgba(16,24,32,.07); --toast-bg:#15202b; --toast-ink:#fff;
+  --shadow:0 1px 2px rgba(16,24,32,.06),0 6px 16px rgba(16,24,32,.07); --toast-bg:#15202b; --toast-ink:#fff; --alarm:#b3261e; --go:#2e7d32;
   color-scheme:light;
 }
 /* Dark ("night / cab") theme – set on <html data-theme="dark"> by the boot script in <head> */
@@ -36,7 +36,7 @@
   --miss:#ff6a5c; --miss-bg:#3b1816; --miss-bg2:#2c1514; --miss-ink:#ffa198; --miss-line:#7d3530;
   --tbd:#a3adb8; --tbd-bg:#232c37;
   --info:#5c98e6; --info-bg:#14243a; --info-bg2:#121d2b; --info-ink:#acccf5; --info-line:#2f4e75; --trn-bg:#221c3a; --trn-ink:#c9bbff;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 16px rgba(0,0,0,.35); --toast-bg:#eef2f6; --toast-ink:#0d1218;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 16px rgba(0,0,0,.35); --toast-bg:#eef2f6; --toast-ink:#0d1218; --alarm:#c62f22; --go:#25803f;
   color-scheme:dark;
 }
 :root[data-theme="dark"] header.top{border-bottom:1px solid #1f2a36}
@@ -88,6 +88,34 @@ h2{font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:.5px;ma
 .btn:active:not(:disabled),.chip:active,.seg button:active,.tile:active,.fab:active{transform:translateY(1px);filter:brightness(.93)}
 .btn.primary{box-shadow:0 2px 0 rgba(0,0,0,.12)}
 .mtheme{display:flex;align-items:center;gap:10px;margin:14px 16px 0;font-size:12.5px;font-weight:700;color:var(--muted)}.mtheme .seg{flex:1;margin:0}.mtheme .seg button{min-height:40px;padding:8px 4px;font-size:13px}
+/* ---- crew alerts ---- */
+#alertbar:empty{display:none}
+.abar{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:9px 14px;border:0;border-bottom:1px solid var(--line);text-align:left;font:inherit;cursor:pointer;background:var(--card);color:var(--ink)}
+.abar .aic{font-size:20px;flex-shrink:0;width:24px;text-align:center}
+.abar .atx{flex:1;min-width:0}.abar .atx b{display:block;font-size:15.5px;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.abar .atx small{display:block;font-size:12.5px;font-weight:600;opacity:.85;margin-top:1px}
+.abar .acnt{flex-shrink:0;font-size:12.5px;font-weight:700;opacity:.9;white-space:nowrap}
+.abar.pin{background:var(--info-bg);color:var(--info-ink);border-left:5px solid var(--info)}
+.abar.info{background:var(--info-bg2);color:var(--info-ink)}
+.abar.cond,.abar.tmr{background:var(--short-bg);color:var(--short-ink);border-left:5px solid var(--short)}
+.abar.urg,.abar.par{background:var(--alarm);color:#fff;border-left:5px solid var(--miss-ink)}
+.abar:active{filter:brightness(.93)}
+.atype{display:inline-block;font-family:var(--head);font-weight:700;letter-spacing:.5px;text-transform:uppercase;font-size:13px;padding:3px 9px;border-radius:999px;background:var(--btn);color:var(--ink)}
+.atype.urg,.atype.par{background:var(--alarm);color:#fff}.atype.cond,.atype.tmr{background:var(--short-bg);color:var(--short-ink)}.atype.info{background:var(--info-bg);color:var(--info-ink)}
+.acard{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;margin:0 0 10px}
+.acard.hot{border:2px solid var(--miss);background:var(--miss-bg2)}.acard.pinned{border-left:5px solid var(--info)}.acard.ended{opacity:.7}
+.acard h3{margin:6px 0 2px;font-size:18px}.acard p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
+.adet h2{margin:8px 0 4px;font-size:24px;line-height:1.15}.adet .abody{white-space:pre-wrap;font-size:16px;margin:8px 0}
+.aleft{font-family:var(--head);font-size:26px;font-weight:700;color:var(--short-ink);margin:6px 0 0}
+.abtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.abtns .btn{min-height:58px;font-size:17px;font-weight:800}
+.btn.aok{background:var(--go);border-color:var(--go);color:#fff}.btn.ahelp{background:var(--alarm);border-color:var(--alarm);color:#fff}.btn.aack{grid-column:1/-1;background:var(--sel);border-color:var(--sel);color:#fff}
+.arow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.arow:last-child{border-bottom:0}
+.arow .nm{flex:1;min-width:0}.arow .nm b{display:block}.arow .nm small{color:var(--muted)}.arow .st{font-weight:800;font-size:13px;white-space:nowrap}
+.arow.help{background:var(--miss-bg2)}.arow.help .st{color:var(--miss-ink)}.arow .st.ok{color:var(--ok-ink)}
+.homealert{display:flex;align-items:center;gap:12px}.homealert.hot{border:2px solid var(--miss);background:var(--miss-bg2)}
+.homealert .ahn{font-family:var(--head);font-size:32px;font-weight:700;line-height:1;min-width:34px;text-align:center}
+.homealert.hot .ahn{color:var(--miss)}
+.chk{display:flex;align-items:center;gap:10px;min-height:46px;font-weight:600}.chk input{width:24px;height:24px}
 .empty.allclear{color:var(--ok-ink);background:var(--ok-bg);border:1.5px solid var(--ok-line);font-weight:700}
 .kitacts{margin-bottom:6px}.kmorebtn{display:block;margin:0 0 8px;padding:6px 10px;font-size:13px;background:transparent;border:0;color:var(--muted);font-weight:700}.kitmore{margin-bottom:6px}.kitline{margin:6px 0 0;font-size:13px}
 .whoback{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px;padding:8px 10px;background:var(--short-bg2);border:1px solid var(--short-line);border-radius:10px}.whoback span{font-weight:800;font-size:13px;color:var(--short-ink);width:100%}.whoback .chip{margin:0}
@@ -416,6 +444,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 
 <div class="drawer-bg" id="drawerBg"></div>
 <nav class="drawer" id="drawer"></nav>
+<div id="alertbar"></div>
 <div id="ctxbar"></div>
 <main id="view"></main>
 <div class="sheet-bg" id="sheetBg"></div>
@@ -524,6 +553,40 @@ function applyEntry(d, e, opts){ opts=opts||{}; const now = opts.ts || new Date(
   if(opts.pending) d.log.slice(0, d.log.length-n0).forEach(r=>{ r.pending=true; r.uid=e.uid; });
   return d;
 }
+/* ---------- Crew alerts (server apiVersion 8; sandbox/preview always) ----------
+   Senders: Staff, Battalion Chiefs, admins. Everyone else (Captains included) opens alerts and responds. */
+const ALERT_PRI = ['URGENT','PAR','TIMER','CONDITION','INFO'];   // highest first
+const ALERT_T = {INFO:{l:'Info',ic:'ℹ️',c:'info'}, CONDITION:{l:'Condition',ic:'⚠️',c:'cond'}, URGENT:{l:'Urgent',ic:'🚨',c:'urg'}, TIMER:{l:'Timer',ic:'⏱️',c:'tmr'}, PAR:{l:'PAR check',ic:'🙋',c:'par'}};
+const alertsOn = () => !LIVE || S.apiv>=8;
+const meBrief = () => ({name:S.me?S.me.name:'', unit:S.me&&S.me.unit||''});
+function canSendName(name){ const n=String(name||'').trim().toLowerCase(); if(!n) return false;
+  if((S.admins||[]).some(a=>a.toLowerCase()===n)) return true;
+  return (S.crew||[]).some(c=>String(c.name).toLowerCase()===n && (String(c.shift).toLowerCase()==='staff' || String(c.pos).toLowerCase()==='bc')); }
+const canSendAlert = () => !!S.me && alertsOn() && canSendName(S.me.name);
+/** a TIMER past its end time is over, on every phone, even with no signal */
+function alertLive(a, now){ now=now||Date.now(); if(a.active && a.expiresAt && new Date(a.expiresAt).getTime()<=now) return {...a, active:false, pinned:false, endedAt:a.expiresAt, endedBy:'Timer'}; return a; }
+const liveAlerts = () => alertsOn()? (S.alerts||[]).map(a=>alertLive(a)) : [];
+const activeAlerts = () => liveAlerts().filter(a=>a.active);
+const byPri = (a,b) => ALERT_PRI.indexOf(a.type)-ALERT_PRI.indexOf(b.type) || String(b.createdAt).localeCompare(String(a.createdAt));
+const slotA = () => activeAlerts().filter(a=>a.pinned).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
+const slotB = () => activeAlerts().filter(a=>!a.pinned).sort(byPri)[0] || null;
+const hotAlerts = () => activeAlerts().filter(a=>a.type==='URGENT'||a.type==='PAR');
+function timeLeft(a){ const ms=new Date(a.expiresAt).getTime()-Date.now(); if(!(ms>0)) return 'Time is up';
+  const m=Math.ceil(ms/60000); if(m<=1) return 'Less than 1 minute left'; if(m<60) return m+' minutes left';
+  const h=Math.floor(m/60), r=m%60; return h+' hour'+(h>1?'s':'')+(r?' '+r+' min':'')+' left'; }
+const respLine = a => { const n=(a.responses||[]).length, h=(a.responses||[]).filter(r=>r.status==='HELP').length;
+  return h? `${h} need${h>1?'':'s'} help · ${n} responded` : n? `${n} responded` : 'No responses yet'; };
+const myResp = a => S.me && (a.responses||[]).find(r=>r.name.toLowerCase()===S.me.name.toLowerCase());
+function drawAlertBar(){ const b=$('#alertbar'); if(!b) return; if(!S.me||!alertsOn()){ b.innerHTML=''; return; }
+  const row=(a,pin)=>{ const t=ALERT_T[a.type]||ALERT_T.INFO;
+    return `<button class="abar ${pin?'pin':t.c}" data-alert="${esc(a.id)}"><span class="aic">${pin?'📌':t.ic}</span><span class="atx"><b>${esc(a.title)}</b><small>${pin?'Pinned · ':''}${t.l}${a.type==='TIMER'?' · '+timeLeft(a):''}</small></span><span class="acnt">${a.type==='PAR'||(a.responses||[]).length?esc(respLine(a))+' ':''}›</span></button>`; };
+  const A=slotA(), B=slotB(); b.innerHTML=(A?row(A,true):'')+(B?row(B,false):'');
+  b.querySelectorAll('[data-alert]').forEach(x=>x.onclick=()=>openAlert(x.dataset.alert)); }
+function openAlert(id){ S.al.id=id; S.al.end=null; S.al.note=''; go('alert'); }
+/* timers count down and end on their own – redraw every 15 s while one is running */
+setInterval(()=>{ if(!activeAlerts().length && !$('#alertbar')?.innerHTML) return; drawAlertBar();
+  if(['alert','alerts'].includes(S.route) && !busy()) render(); }, 15000);
+
 const demo = {
   load(){
     const saved = sget('usar301_demo_v61');
@@ -533,10 +596,33 @@ const demo = {
     return {items, log:[]};
   },
   save(d){ sset('usar301_demo_v61', JSON.stringify(d)); },
-  async getData(){ const d = this.load(); d.admins=['Chris Savage','Chad Lobo']; d.assign=d.assign||[]; d.ticketsOpen=(d.tickets||[]).filter(x=>x.status==='New').length; return d; },
+  async getData(){ const d = this.load(); d.admins=['Chris Savage','Chad Lobo']; d.assign=d.assign||[]; d.alerts=this.alertList(d); d.ticketsOpen=(d.tickets||[]).filter(x=>x.status==='New').length; return d; },
   async submitTicket(tk){ const d=this.load(); d.tickets=d.tickets||[]; const id='T'+String(d.tickets.length+1).padStart(3,'0');
     d.tickets.unshift({id, ts:new Date().toISOString(), name:tk.name, unit:tk.unit||'', type:tk.type, where:tk.where||'', priority:tk.priority||'Normal', title:tk.title, details:tk.details||'', status:'New', reply:'', updated:'', updatedBy:''}); this.save(d); return d.tickets; },
   async getTickets(){ return this.load().tickets||[]; },
+  /* crew alerts – same rules as Code.gs (apiVersion 8) */
+  alertList(d){ const now=Date.now(), cut=now-3*864e5; const all=(d.alerts||[]).map(a=>alertLive(a,now));
+    return all.filter(a=>a.active).concat(all.filter(a=>!a.active&&new Date(a.endedAt||a.createdAt).getTime()>cut).slice(0,15)); },
+  async getAlerts(){ return this.alertList(this.load()); },
+  async createAlert(me,a){ if(!canSendName(me&&me.name)) throw new Error('Only Staff, Battalion Chiefs and admins can send alerts');
+    const type=String(a.type||'').toUpperCase(); if(!ALERT_PRI.includes(type)) throw new Error('Pick an alert type');
+    if(!String(a.title||'').trim()) throw new Error('A title is required');
+    const pinned=!!a.pinned&&(type==='INFO'||type==='CONDITION'); let exp='';
+    if(type==='TIMER'){ const t=new Date(a.expiresAt); if(isNaN(t)||t.getTime()<=Date.now()) throw new Error('Pick an end time in the future'); exp=t.toISOString(); }
+    const d=this.load(); d.alerts=(d.alerts||[]).map(x=>alertLive(x)); const now=new Date().toISOString();
+    if(pinned) d.alerts.forEach(x=>{ if(x.active&&x.pinned) Object.assign(x,{pinned:false, active:false, endedAt:now, endedBy:me.name+' (new pinned alert)'}); });
+    const max=d.alerts.reduce((m,x)=>Math.max(m,Number(String(x.id).slice(1))||0),0);
+    d.alerts.unshift({id:'A'+String(max+1).padStart(3,'0'), createdAt:now, createdBy:me.name, unit:me.unit||'', type, title:a.title.trim(), body:String(a.body||'').trim(), pinned, active:true, expiresAt:exp, endedAt:'', endedBy:'', responses:[]});
+    this.save(d); return this.alertList(d); },
+  async respondAlert(me,id,st,note){ const d=this.load(); const x=(d.alerts||[]).find(a=>a.id===id); if(!x) throw new Error('Alert not found');
+    if(!alertLive(x).active) throw new Error('This alert has ended');
+    if(!(x.type==='PAR'?['OK','HELP']:['ACK']).includes(st)) throw new Error('Unknown response');
+    x.responses=(x.responses||[]).filter(r=>r.name.toLowerCase()!==me.name.toLowerCase()); x.responses.push({name:me.name, unit:me.unit||'', status:st, note:st==='HELP'?String(note||'').slice(0,200):'', at:new Date().toISOString()});
+    this.save(d); return this.alertList(d); },
+  async clearAlert(me,id,how){ if(!canSendName(me&&me.name)) throw new Error('Only Staff, Battalion Chiefs and admins can clear alerts');
+    const d=this.load(); const x=(d.alerts||[]).find(a=>a.id===id); if(!x) throw new Error('Alert not found');
+    if(how==='unpin') x.pinned=false; else Object.assign(x,{pinned:false, active:false, endedAt:new Date().toISOString(), endedBy:me.name});
+    this.save(d); return this.alertList(d); },
   async updateTicket(a,id,st,rp){ const who=this.auth(a); const d=this.load(); const x=(d.tickets||[]).find(t=>t.id===id); if(!x) throw new Error('Ticket not found'); Object.assign(x,{status:st, reply:rp||'', updated:new Date().toISOString(), updatedBy:who}); this.save(d); return d.tickets; },
   // preview only: admin PIN is 0000
   async ping(me){ if(me&&me.name){ const d=this.load(); d.pres=d.pres||{}; const o=d.pres[me.dev]&&d.pres[me.dev].name===me.name? d.pres[me.dev] : {first:Date.now()};
@@ -583,6 +669,10 @@ const api = {
   submitTicket: (tk) => LIVE ? gas('submitTicket', tk) : demo.submitTicket(tk),
   getTickets: () => LIVE ? gas('getTickets') : demo.getTickets(),
   updateTicket: (a,id,st,rp) => LIVE ? gas('updateTicket', a, id, st, rp) : demo.updateTicket(a,id,st,rp),
+  getAlerts: () => LIVE ? gas('getAlerts') : demo.getAlerts(),
+  createAlert: (a) => LIVE ? gas('createAlert', meBrief(), a) : demo.createAlert(meBrief(), a),
+  respondAlert: (id,st,note) => LIVE ? gas('respondAlert', meBrief(), id, st, note) : demo.respondAlert(meBrief(), id, st, note),
+  clearAlert: (id,how) => LIVE ? gas('clearAlert', meBrief(), id, how) : demo.clearAlert(meBrief(), id, how),
   weather: (lat,lon) => LIVE ? gas('getWeather', lat, lon) : wxDirect(lat,lon),
   place: (q) => LIVE ? gas('searchPlace', q) : fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&countryCode=US&name='+encodeURIComponent(q)).then(r=>r.json())
 };
@@ -599,7 +689,7 @@ async function wxDirect(lat,lon){
 function syncMe(){ if(!S.me||!S.crew) return; const c=S.crew.find(c=>c.name===S.me.name); if(!c) return;
   const u=c.shift==='Staff'||!c.shift? c.unit : `${c.unit} · ${c.shift} Shift`; if(u!==S.me.unit){ S.me.unit=u; S.me.shift=c.shift; sset('usar301_me', JSON.stringify(S.me)); } }
 const CTX_KEEP = 5*24*3600e3;   // a call / training stays 'going' until 5 days with no entries (multi-day events)
-const S = { pres:{data:null, loading:false, more:false, at:0}, tk:{list:null, loading:false, filter:'open', form:{type:'Idea', where:'Whole app', priority:'Normal', title:'', details:''}}, hist:{tab:'Incident', q:'', ev:null}, adm:(()=>{ try{ const s=JSON.parse(sessionStorage.getItem('usar301_adm')||'null'); return s? {n:s.n, pin:s.p, ok:true, tab:'items', q:''} : {tab:'items', q:''}; }catch(e){ return {tab:'items', q:''}; } })(), ctx:(()=>{ try{ const c=JSON.parse(localStorage.getItem('usar301_ctx')||'null'); if(c&&c.kind&&Date.now()-(c.ts||0)<CTX_KEEP) return {action:'USED', kind:c.kind, details:c.details||'', incident:c.incident||''}; }catch(e){} return {action:'USED', kind:'', details:'', incident:''}; })(), items:[], log:[], me: (()=>{ const m=JSON.parse(sget('usar301_me')||'null'); if(m && m.unit===undefined) m.unit=''; return m; })(), route:'home',
+const S = { alerts:[], al:{id:null, form:{type:'INFO', title:'', body:'', pinned:false, mins:30, at:''}, end:null, note:''}, pres:{data:null, loading:false, more:false, at:0}, tk:{list:null, loading:false, filter:'open', form:{type:'Idea', where:'Whole app', priority:'Normal', title:'', details:''}}, hist:{tab:'Incident', q:'', ev:null}, adm:(()=>{ try{ const s=JSON.parse(sessionStorage.getItem('usar301_adm')||'null'); return s? {n:s.n, pin:s.p, ok:true, tab:'items', q:''} : {tab:'items', q:''}; }catch(e){ return {tab:'items', q:''}; } })(), ctx:(()=>{ try{ const c=JSON.parse(localStorage.getItem('usar301_ctx')||'null'); if(c&&c.kind&&Date.now()-(c.ts||0)<CTX_KEEP) return {action:'USED', kind:c.kind, details:c.details||'', incident:c.incident||''}; }catch(e){} return {action:'USED', kind:'', details:'', incident:''}; })(), items:[], log:[], me: (()=>{ const m=JSON.parse(sget('usar301_me')||'null'); if(m && m.unit===undefined) m.unit=''; return m; })(), route:'home',
   inv:{q:'', cat:'All', st:'All'}, logf:{q:'', a:'All'}, quick:null, check:null, crew:CREW_SEED,
   wx:{loc:(()=>{ try{ return JSON.parse(sget('usar301_wx')||'null'); }catch(e){ return null; } })() || {lat:33.0185, lon:-80.1756, name:'Summerville, SC', src:'default'}, data:null, at:0, loading:false, err:'', msg:'', results:null},
   rep:{charge:(()=>{ try{ return localStorage.getItem('usar301_charge')||'board'; }catch(e){ return 'board'; } })(), mode:'range', ev:'', from:new Date().getFullYear()+'-01-01', to:'', kind:'All', all:null, loading:false, err:''} };
@@ -693,8 +783,8 @@ async function refresh(silent){
   if(!silent) setStatus('saving','Syncing…');
   try{
     const d = await api.getData(); lastSync=new Date(); if(LIVE) saveDataCache(d);
-    const sig = JSON.stringify([d.items.map(i=>[i.id,i.onHand,i.full,i.item,i.loc]), d.log.length, d.log[0]&&d.log[0].ts]);
-    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; if(LIVE) overlayPending(); S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
+    const sig = JSON.stringify([d.items.map(i=>[i.id,i.onHand,i.full,i.item,i.loc]), d.log.length, d.log[0]&&d.log[0].ts, (d.alerts||[]).map(a=>[a.id,a.active,a.pinned,(a.responses||[]).length])]);
+    S.items=d.items; S.log=d.log; S.apiv = LIVE ? (d.apiVersion||1) : 6; if(LIVE) overlayPending(); S.admins=d.admins||[]; S.assign=d.assign||[]; S.ticketsOpen=d.ticketsOpen||0; S.alerts=d.alerts||[]; if(d.crew&&d.crew.length){ S.crew=d.crew; syncMe(); } idle();
     if(sig!==lastSig || !silent) S.rep.all=null;
     if(!silent || sig!==lastSig) render();
     lastSig=sig;
@@ -702,7 +792,7 @@ async function refresh(silent){
   catch(e){
     // No signal: start from the inventory saved on this phone (live only), so the app still works on scene
     const c = LIVE && !S.items.length ? loadDataCache() : null;
-    if(c){ S.items=c.items; S.log=c.log; S.apiv=c.apiVersion||1; overlayPending(); S.admins=c.admins||[]; S.assign=c.assign||[]; S.ticketsOpen=c.ticketsOpen||0; if(c.crew&&c.crew.length){ S.crew=c.crew; syncMe(); } render(); }
+    if(c){ S.items=c.items; S.log=c.log; S.apiv=c.apiVersion||1; overlayPending(); S.admins=c.admins||[]; S.assign=c.assign||[]; S.ticketsOpen=c.ticketsOpen||0; S.alerts=c.alerts||[]; if(c.crew&&c.crew.length){ S.crew=c.crew; syncMe(); } render(); }
     const when = c && c.savedAt ? ' · last synced '+hhmm(new Date(c.savedAt)) : '';
     setStatus('off','Offline'+when); if(!silent && !c) toast('Could not load: '+(e.message||e)); }
 }
@@ -777,7 +867,7 @@ async function submit(entry){
 /* ---------- navigation ---------- */
 const MENU = [
   ['Truck', [['home','Overview','🏠'],['inventory','Logistics','📦'],['checkoff','Check-Off','✅'],['share','Share the app (QR code)','📱']]],
-  ['On scene', [['quick','Log Used / Returned','📝'],['shore','Shore Builder','🔨'],['squads','Still out','👥'],['weather','Weather','🌦️']]],
+  ['On scene', [['quick','Log Used / Returned','📝'],['shore','Shore Builder','🔨'],['squads','Still out','👥'],['alerts','Alerts','🚨'],['weather','Weather','🌦️']]],
   ['Records', [['closeout','Close Out a Call / Training','🏁'],['history','History','📜'],['restock','Restock List','🛒'],['log','Activity Log','🗂️'],['reports','Reports','📊']]],
   ['Help', [['tickets','Ideas & Issues','💡'],['cuts','Shoring Cut Sheet','📐'],['help','How to use','❓']]]
 ];
@@ -791,7 +881,7 @@ function drawMenu(){
   const MN = MENU.map(([h,ls])=>[h, ls.filter(([r])=>r!=='reports'||canCost())]);
   if(isAdmin()) MN.push(['Admin',[['admin','Admin','⚙️'],['online',"Who's Logged In",'🟢']]]);
   const ini = S.me? S.me.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase() : '?';
-  const badge = r => r==='tickets'&&isAdmin()&&S.ticketsOpen? `<span class="mbadge">${S.ticketsOpen} new</span>` : r==='squads'&&stillOutN()? `<span class="mbadge blue">${stillOutN()} out</span>` : '';
+  const badge = r => r==='alerts'&&activeAlerts().length? `<span class="mbadge ${hotAlerts().length?'':'blue'}">${activeAlerts().length} active</span>` : r==='tickets'&&isAdmin()&&S.ticketsOpen? `<span class="mbadge">${S.ticketsOpen} new</span>` : r==='squads'&&stillOutN()? `<span class="mbadge blue">${stillOutN()} out</span>` : '';
   $('#drawer').innerHTML = `<div class="mhead"><div class="mav">${esc(ini)}</div><div style="min-width:0"><b>${S.me?esc(S.me.name):'Not signed in'}</b><div>${S.me&&S.me.unit?esc(S.me.unit):''}</div>
       <div class="macct"><a href="#" id="swapUser">${S.me?'Switch user':'Sign in'}</a>${S.me?'<span>·</span><a href="#" id="signOut">Sign out</a>':''}</div></div></div>`
    + MN.map(([h,links])=>`<h4>${h}</h4>`+links.map(([r,t,ic])=>`<a href="#" data-route="${r}" class="mi ${S.route===r?'on':''}"><span class="mic">${ic}</span><span class="mtx">${t}</span>${badge(r)}</a>`).join('')).join('')
@@ -892,8 +982,8 @@ function render(){
       <div class="card" style="text-align:center;padding:22px 16px;max-width:440px;margin:0 auto"><h3 style="margin:0 0 6px">You're signed out</h3>
       <p class="muted" style="margin:0 0 16px">Sign in with your name to use the truck app. Everything you log is saved under your name.</p>
       <button class="btn primary block" id="soIn" style="font-size:17px;padding:14px">Sign in</button></div>`;
-    $('#ctxbar').innerHTML=''; $('#soIn').onclick=()=>signIn(()=>render()); return; }
-  saveCtx(); drawCtxBar();
+    $('#ctxbar').innerHTML=''; drawAlertBar(); $('#soIn').onclick=()=>signIn(()=>render()); return; }
+  saveCtx(); drawCtxBar(); drawAlertBar();
   v.innerHTML = (VIEWS[r]||VIEWS.home)();
   (BIND[r]||BIND.home||(()=>{}))();
   if (['home','inventory'].includes(r)){
@@ -936,6 +1026,9 @@ home(){
     <button class="tile ${cnt.short+cnt.missing?'alert':'calm'}" data-tile="Short"><b style="color:var(--miss)">${cnt.short+cnt.missing}</b><span>Short / Missing</span><em>${cnt.short+cnt.missing?'See what’s short ›':'Nothing short'}</em></button>
     <button class="tile" data-tile="TBD"><b style="color:var(--tbd)">${cnt.tbd+cnt.unchecked}</b><span>Full load TBD</span><em>View ›</em></button>
   </div>
+  ${alertsOn()?(()=>{ const act=activeAlerts(), hot=hotAlerts().length, top=slotB()||slotA();
+    return `<div class="card navcard homealert ${hot?'hot':''}" data-go="alerts"><span class="ahn">${act.length}</span><div style="flex:1;min-width:0"><h3 style="margin:0">🚨 Alerts${hot?' <span class="tag" style="background:var(--alarm);color:#fff">'+(hotAlerts()[0].type==='PAR'?'PAR':'Urgent')+'</span>':''}</h3>
+      <p style="margin:2px 0 0">${act.length? esc(top.title)+(act.length>1?` · ${act.length-1} more`:'') : 'No active alerts.'+(canSendAlert()?' Tap to send one to the crew.':'')}</p></div><span class="tag">Open</span></div>`; })():''}
   <h2 class="hh">Truck</h2>
   <div class="card navcard sbcard" id="ovShore"><h3>🔨 Shore Builder</h3><p>Pick the shore, punch in the height, and get the cut list and board plan. Logs all the lumber, wedges, gussets and nails at once.</p><span class="tag">Open</span></div>
   <div class="card navcard" data-go="inventory"><h3>Logistics</h3><p>Everything on USAR 301 by location, with Full Load, On Hand and status.</p><span class="tag">View</span></div>
@@ -953,6 +1046,63 @@ home(){
   <div class="card navcard" data-go="tickets"><h3>💡 Ideas &amp; Issues ${isAdmin()&&S.ticketsOpen?`<span class="tag accent">${S.ticketsOpen} new</span>`:''}</h3><p>Something broken, missing from the truck, or an idea for the app? Send it to the admins and follow the reply.</p><span class="tag">Open</span></div>
   <div class="card navcard" data-go="history"><h3>History</h3><p>Every incident and training, entry by entry: who logged what, what each squad had, and what never came back. Print or export any call.</p><span class="tag">Open</span></div>
   ${canCost()?'':'<!--'}<div class="card navcard" data-go="reports"><h3>Reports</h3><p>Totals and cost by incident, training or date range: end of a call or end of the year. Print or copy for reimbursement.</p><span class="tag">Open</span></div>${canCost()?'':'-->'}`;
+},
+alerts(){
+  if(!alertsOn()) return `<h1>Alerts</h1><div class="empty">Alerts need the latest Google update (Code.gs). Ask Chief Savage or Chad Lobo.</div>`;
+  const all=liveAlerts(), act=all.filter(a=>a.active), pin=act.filter(a=>a.pinned).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))),
+    rest=act.filter(a=>!a.pinned).sort(byPri), ended=all.filter(a=>!a.active).sort((a,b)=>String(b.endedAt||b.createdAt).localeCompare(String(a.endedAt||a.createdAt))).slice(0,8);
+  const card=(a,cls)=>{ const t=ALERT_T[a.type]||ALERT_T.INFO, me=myResp(a);
+    return `<button class="card acard ${cls} ${a.active&&(a.type==='URGENT'||a.type==='PAR')?'hot':''}" data-alert="${esc(a.id)}">
+      <span class="atype ${t.c}">${t.ic} ${t.l}</span>${a.pinned?' <span class="atype info">📌 Pinned</span>':''}
+      <h3>${esc(a.title)}</h3>
+      <p>${a.active? (a.type==='TIMER'?'<b>'+timeLeft(a)+'</b> · ':'')+esc(respLine(a))+(me?' · <b>you: '+(me.status==='ACK'?'seen':me.status==='OK'?'OK':'need help')+'</b>':'')
+        : 'Ended '+esc(fmtTime(a.endedAt))+(a.endedBy?' · '+esc(a.endedBy):'')} · from ${esc(a.createdBy)}</p></button>`; };
+  const F=S.al.form, canPin=F.type==='INFO'||F.type==='CONDITION';
+  const form = canSendAlert()? `<h2 class="hh">Send an alert</h2><div class="card" id="alForm">
+    <label class="f" style="margin-top:0">Type</label>
+    <div class="seg" style="flex-wrap:wrap">${ALERT_PRI.slice().reverse().map(k=>`<button data-alt="${k}" class="${F.type===k?'on':''}">${ALERT_T[k].ic} ${ALERT_T[k].l}</button>`).join('')}</div>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">${{INFO:'Standing information, e.g. radio channels.',CONDITION:'A condition everyone must know, e.g. heat, weather, a hazard on scene.',URGENT:'Act now. Shows in red at the top of every screen.',TIMER:'Counts down and ends by itself, e.g. crew rotation, rehab.',PAR:'Everyone taps OK or Need help. Stays up until you end it.'}[F.type]}</p>
+    <label class="f" for="alTitle">Title <span class="req">(required)</span></label><input class="in" id="alTitle" maxlength="120" value="${esc(F.title)}" placeholder="${{INFO:'e.g. Ops on 8-TAC 2 · Command on 8-TAC 1',CONDITION:'e.g. Heat index 105 – rehab every 30 min',URGENT:'e.g. Evacuate the collapse zone now',TIMER:'e.g. Rotate shoring crews',PAR:'e.g. PAR – all crews'}[F.type]}">
+    <label class="f" for="alBody">Details (optional)</label><textarea class="in" id="alBody" rows="3">${esc(F.body)}</textarea>
+    ${canPin?`<label class="chk"><input type="checkbox" id="alPin" ${F.pinned?'checked':''}> 📌 Pin this – stays at the top (radio channels, standing info)</label>`:''}
+    ${F.type==='TIMER'?`<label class="f">How long?</label><div class="chips">${[5,10,15,20,30,45,60].map(m=>`<button class="chip ${!F.at&&F.mins===m?'on':''}" data-almin="${m}">${m} min</button>`).join('')}</div>
+      <label class="f" for="alAt">Or end at</label><input class="in" type="time" id="alAt" value="${esc(F.at)}" style="max-width:180px">`:''}
+    <div style="height:12px"></div><button class="btn primary block" id="alSend" style="min-height:54px;font-size:17px">Send to crew</button>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Sent as ${esc(S.me.name)}. Shows on every phone with the app open.</p></div>` : '';
+  return `<h1>Alerts <small>USAR 301</small></h1>
+  <p class="sub">Messages for the crew. Open one to respond and to see who responded.${canSendAlert()?'':' Staff, Battalion Chiefs and admins send alerts.'}</p>
+  ${act.length? '' : '<div class="state ok"><b>✓ No active alerts</b><span>New alerts show here and at the top of every screen.</span></div>'}
+  ${pin.map(a=>card(a,'pinned')).join('')}${rest.map(a=>card(a,'')).join('')}
+  ${form}
+  ${ended.length? `<h2 class="hh">Ended</h2>${ended.map(a=>card(a,'ended')).join('')}` : ''}`;
+},
+alert(){
+  const a=liveAlerts().find(x=>x.id===S.al.id);
+  if(!a) return `<h1>Alert</h1><div class="empty">This alert is not on the list any more.</div><button class="btn block" data-go2="alerts" style="margin-top:10px">All alerts</button>`;
+  const t=ALERT_T[a.type]||ALERT_T.INFO, me=myResp(a), snd=canSendAlert(), par=a.type==='PAR';
+  const rs=(a.responses||[]).slice().sort((x,y)=>(y.status==='HELP')-(x.status==='HELP') || String(y.at).localeCompare(String(x.at)));
+  const stl={ACK:'✓ Seen',OK:'✓ OK',HELP:'⚠ Needs help'};
+  const endLbl = par? 'End PAR' : a.type==='TIMER'? 'End timer now' : 'Clear alert';
+  return `<div class="adet"><span class="atype ${t.c}">${t.ic} ${t.l}</span>${a.pinned?' <span class="atype info">📌 Pinned</span>':''}${a.active?'':' <span class="atype">Ended</span>'}
+  <h2>${esc(a.title)}</h2>
+  ${a.body?`<div class="abody">${esc(a.body)}</div>`:''}
+  <p class="muted" style="margin:4px 0">From ${esc(a.createdBy)}${a.unit?' · '+esc(a.unit):''} · ${esc(fmtTime(a.createdAt))}</p>
+  ${a.type==='TIMER'&&a.active?`<div class="aleft">⏱️ ${timeLeft(a)}</div><p class="muted" style="margin:0">Ends at ${esc(hhmm(new Date(a.expiresAt)))}</p>`:''}
+  ${!a.active?`<div class="state"><b>This alert has ended</b><span>${esc(fmtTime(a.endedAt))}${a.endedBy?' · '+esc(a.endedBy):''}</span></div>`
+   : `<div class="card" style="margin-top:12px">${me?`<p style="margin:0 0 4px"><b>You: ${stl[me.status]}</b> at ${esc(hhmm(new Date(me.at)))}${me.note?' – '+esc(me.note):''}</p>`:`<p style="margin:0 0 4px"><b>${par?'Tap OK or Need help.':'Tap to show you have seen this.'}</b></p>`}
+      ${par?`<div class="abtns"><button class="btn aok" data-ares="OK">✓ OK</button><button class="btn ahelp" data-ares="HELP">⚠ Need help</button></div>
+        <label class="f" for="alNote">Note for Need help (optional)</label><input class="in" id="alNote" maxlength="200" value="${esc(S.al.note)}" placeholder="e.g. Need a medic at Side C">`
+      : `<div class="abtns"><button class="btn aack" data-ares="ACK">${me?'✓ Seen – tap again to update':'✓ Acknowledge'}</button></div>`}
+      ${LIVE?'<p class="muted" style="font-size:12px;margin:8px 0 0">Needs signal to send.</p>':''}</div>`}
+  <h2 class="hh">Who responded · ${rs.length}</h2>
+  <div class="card" style="padding:0">${rs.length? rs.map(r=>`<div class="arow ${r.status==='HELP'?'help':''}"><div class="nm"><b>${esc(r.name)}</b><small>${esc(r.unit||'')}${r.note?' · '+esc(r.note):''}</small></div>
+      <span class="st ${r.status==='HELP'?'':'ok'}">${stl[r.status]||esc(r.status)}</span><small class="muted">${esc(hhmm(new Date(r.at)))}</small></div>`).join('')
+    : '<div class="empty" style="border:0;padding:16px">No one has responded yet.</div>'}</div>
+  ${snd&&a.active?`<h2 class="hh">Sender controls</h2><div class="card">
+    ${a.pinned?`<div class="abtns"><button class="btn" data-aclr="unpin">📌 Unpin</button><button class="btn" data-aclr="end">${S.al.end==='end'?'Tap again: Clear alert':'Clear alert'}</button></div>`
+     : `<button class="btn block" data-aclr="end" style="min-height:52px;font-weight:800;${par||a.type==='URGENT'?'border-color:var(--miss);color:var(--miss)':''}">${S.al.end==='end'?'Tap again: '+endLbl:endLbl}</button>`}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">${a.pinned?'Unpin keeps it as an active alert. Clear ends it for everyone.':'Ends it for everyone. Responses stay on the record.'}</p></div>`:''}
+  <button class="btn block" data-go2="alerts" style="margin-top:12px">All alerts</button></div>`;
 },
 inventory(){
   const f=S.inv; const cats=['All',...new Set(S.items.map(i=>i.cat))];
@@ -2095,6 +2245,37 @@ closeout(){
   document.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>closeWizard(open[+b.dataset.co]));
   document.querySelectorAll('[data-ro]').forEach(b=>b.onclick=async()=>{ const e=closed[+b.dataset.ro]; if(S.roArm!==e.key){ S.roArm=e.key; render(); setTimeout(()=>{ if(S.roArm===e.key){ S.roArm=null; if(S.route==='closeout') render(); } },5000); return; }
     S.roArm=null; b.disabled=true; const ok=await submit({action:'REOPENED', lines:[], kind:e.kind, details:e.details, incident:e.incident||'', notes:''}); if(ok) toast(e.details+' reopened'); });
+},
+alerts(){
+  document.querySelectorAll('#view [data-alert]').forEach(x=>x.onclick=()=>openAlert(x.dataset.alert));
+  const F=S.al.form, keep=()=>{ const a=$('#alTitle'), b=$('#alBody'), p=$('#alPin'), t=$('#alAt'); if(a) F.title=a.value; if(b) F.body=b.value; if(p) F.pinned=p.checked; if(t) F.at=t.value; };
+  ['#alTitle','#alBody','#alPin','#alAt'].forEach(q=>{ const e=$(q); if(e) e.oninput=e.onchange=keep; });
+  document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{ keep(); F.type=b.dataset.alt; if(!['INFO','CONDITION'].includes(F.type)) F.pinned=false; render(); });
+  document.querySelectorAll('[data-almin]').forEach(b=>b.onclick=()=>{ keep(); F.mins=Number(b.dataset.almin); F.at=''; render(); });
+  document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>go(b.dataset.go2));
+  const sd=$('#alSend'); if(sd) sd.onclick=async()=>{ keep(); if(!F.title.trim()){ toast('Give the alert a title'); $('#alTitle').focus(); return; }
+    let exp='';
+    if(F.type==='TIMER'){ let d;
+      if(F.at){ const [h,m]=F.at.split(':').map(Number); d=new Date(); d.setHours(h,m,0,0); if(d.getTime()<=Date.now()) d.setDate(d.getDate()+1); }
+      else d=new Date(Date.now()+F.mins*60000);
+      exp=d.toISOString(); }
+    sd.disabled=true; sd.textContent='Sending…';
+    try{ S.alerts=await api.createAlert({type:F.type, title:F.title.trim(), body:F.body.trim(), pinned:F.pinned&&['INFO','CONDITION'].includes(F.type), expiresAt:exp});
+      S.al.form={type:'INFO', title:'', body:'', pinned:false, mins:30, at:''}; render(); window.scrollTo(0,0); toast('Alert sent to the crew'); }
+    catch(e){ toast(isNetErr(e)?'No signal – the alert was not sent. Try again when you have signal.':'Not sent: '+(e.message||e)); sd.disabled=false; sd.textContent='Send to crew'; } };
+},
+alert(){
+  document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>go(b.dataset.go2));
+  const n=$('#alNote'); if(n) n.oninput=()=>{ S.al.note=n.value; };
+  document.querySelectorAll('[data-ares]').forEach(b=>b.onclick=async()=>{ const st=b.dataset.ares; b.disabled=true;
+    try{ S.alerts=await api.respondAlert(S.al.id, st, st==='HELP'?S.al.note.trim():''); S.al.note=''; render();
+      toast(st==='HELP'?'Sent: you need help':st==='OK'?'Sent: you are OK':'Sent: seen'); }
+    catch(e){ b.disabled=false; toast(isNetErr(e)?'No signal – your answer was not sent. Try again when you have signal.':'Not sent: '+(e.message||e)); } });
+  document.querySelectorAll('[data-aclr]').forEach(b=>b.onclick=async()=>{ const how=b.dataset.aclr;
+    if(how==='end' && S.al.end!=='end'){ S.al.end='end'; render(); setTimeout(()=>{ if(S.al.end==='end'){ S.al.end=null; if(S.route==='alert') render(); } },4000); return; }
+    b.disabled=true;
+    try{ S.alerts=await api.clearAlert(S.al.id, how); S.al.end=null; render(); toast(how==='unpin'?'Unpinned':'Alert ended for everyone'); }
+    catch(e){ b.disabled=false; toast(isNetErr(e)?'No signal – not changed. Try again when you have signal.':'Not changed: '+(e.message||e)); } });
 },
 tickets(){
   const T=S.tk, f=T.form, keep=()=>{ const a=$('#tkTitle'), b=$('#tkDet'), c=$('#tkWhere'), d=$('#tkPri'); if(a) f.title=a.value; if(b) f.details=b.value; if(c) f.where=c.value; if(d) f.priority=d.value; };
