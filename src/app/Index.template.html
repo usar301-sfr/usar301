@@ -612,7 +612,12 @@ const need = it => (status(it)==='short'||status(it)==='missing') ? Math.max(0, 
 function fmtTime(ts){ if(!ts) return ''; const d=new Date(ts); if(isNaN(d)) return String(ts);
   return d.toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'})+' '+d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}); }
 
-function setStatus(kind, text){ const el=$('#status'); el.className='pill '+kind; el.textContent=text; }
+function setStatus(kind, text){ const el=$('#status'); el.className='pill '+kind; el.dataset.full=text; fitStatus(); }
+/* narrow phones: "Live · 4:56 PM" → "Live · 4:56" → "Live" instead of a cut-off "Live · 4:5…" */
+function fitStatus(){ const el=$('#status'); if(!el) return; const full=el.dataset.full||el.textContent;
+  const tries=[full, full.replace(/\s?[AP]M$/i,''), full.replace(/ · .*$/,'')];
+  for(const t of tries){ el.textContent=t; if(el.scrollWidth<=el.clientWidth+1) return; } }
+addEventListener('resize', ()=>fitStatus());
 let lastSync=null;
 const hhmm = d => d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 function idle(){ const t=lastSync? ' · '+hhmm(lastSync):''; LIVE ? setStatus('live','Live'+t) : setStatus('demo',(SANDBOX?'Sandbox':'Preview')+t); }
@@ -816,7 +821,7 @@ function render(){
   const v = $('#view'); renderBanner();
   const r = S.route;
   $('.fab')?.remove();
-  { const bb=$('#backBtn'); if(bb) bb.hidden = !S.me || (r==='home' && !(S.route==='history'&&S.hist.ev)); }
+  { const bb=$('#backBtn'); if(bb) bb.hidden = !S.me || (r==='home' && !(S.route==='history'&&S.hist.ev)); fitStatus(); }
   if(!S.me){ v.innerHTML=`<div class="wm" aria-hidden="true"></div><div class="hero"><h1>USAR 301</h1><p class="sub">Summerville Fire-Rescue<br>Special Operations</p></div>
       <div class="card" style="text-align:center;padding:22px 16px;max-width:440px;margin:0 auto"><h3 style="margin:0 0 6px">You're signed out</h3>
       <p class="muted" style="margin:0 0 16px">Sign in with your name to use the truck app. Everything you log is saved under your name.</p>

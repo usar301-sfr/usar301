@@ -39,6 +39,7 @@ node tests/gs/gs_close.js                          # backend mocks
 cp github/index.html ../../index.html && cp github/sandbox/* ../../sandbox/ && cp github/sw.js ../../sw.js   # then commit + push main; Pages deploys in ~1 min
 gh api repos/usar301-sfr/usar301/actions/runs --jq '.workflow_runs[0] | .status+" "+(.conclusion//"")+" "+.head_sha[0:7]'
 ```
+- Header status pill (`fitStatus()`, called from `setStatus`, route changes and resize) drops "AM/PM", then the time, instead of cutting off on narrow phones. Test: `tests/test_pill.py`.
 - `build.py` stamps `window.USAR301_BUILD`; open phones auto-reload to the new build (keeps `?sandbox=1`). The menu footer shows **Version <date time>** from that stamp, so you can tell which copy a phone has. Test: `tests/test_offline.py update`.
 - A Pages deploy occasionally fails with a GitHub 500 – an empty commit retry fixes it.
 - Commit both the source change in `src/` and the rebuilt `index.html` together.
