@@ -29,7 +29,7 @@ check('different uid applies:', inv.rows[1][6], 11);
 ctx.__t.logEntry({...JSON.parse(JSON.stringify(e)), uid:undefined});
 check('no uid (old pages) still applies:', inv.rows[1][6], 9);
 check('readLog_ returns uid:', ctx.__t.readLog_(10).map(r=>r.uid), ['', 'u2', 'u1']);
-check('apiVersion 7:', /apiVersion:\s*7\b/.test(src), true);
+check('apiVersion 8 (7 = Entry ID, 8 = alerts):', /apiVersion:\s*8\b/.test(src), true);
 check('Log tab grew to 13 columns:', log.maxc >= 13, true);
 // a busy day: 1,500 rows written after u1 – a late resend of u1 is still recognised
 for(let i=0;i<1500;i++) log.rows.push(['2026-12-01','COUNT','I1','4x4x12',9,9,'','Chris','SO','','Check-off','','c'+i]);
