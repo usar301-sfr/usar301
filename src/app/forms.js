@@ -47,9 +47,9 @@ const FG = {
   PH3:{n:'PH₃', u:'ppm', lim:'≤0.3', ok:v=>v<=0.3},
   NH3:{n:'NH₃', u:'ppm', lim:'≤25', ok:v=>v<=25},
   HCN:{n:'HCN', u:'ppm', lim:'no limit set'},
-  VOC:{n:'VOC (PID)', u:'ppm', lim:'no limit set'},
+  VOC:{n:'PID', u:'ppm', lim:'note rise'},
   OT:{n:'Other', u:'', lim:'no limit set'} };
-const FG_BASE=['O2','LEL','CO','H2S'], FG_EXTRA=['PH3','NH3','HCN','VOC','OT'];
+const FG_BASE=['O2','LEL','CO','H2S','VOC'], FG_EXTRA=['PH3','NH3','HCN','OT'];
 const fmSens = F => [...FG_BASE, ...FG_EXTRA.filter(g=>(F.extra||[]).includes(g))];
 const fgBad = (g,v) => { if(v===''||v==null) return false; const n=Number(v), G=FG[g]; return !!(G&&G.ok&&!isNaN(n)&&!G.ok(n)); };
 const rdBad = r => Object.keys(FG).some(g=>fgBad(g,r[g]));
@@ -71,7 +71,7 @@ function airBanner(F){ const a=airState(F);
 
 // ---- our gas monitors (edit this list when we get the sensor sets) ----
 const FM_MONITORS = [
-  {name:'RAE Systems MultiRAE (5-gas)', where:'USAR 301 – Work Bench Upper', sensors:'', note:'Sensor set not on file yet – check the meter’s sensor screen and tell Chief Savage.'}
+  {name:'RAE Systems MultiRAE (5-gas)', where:'USAR 301 – Work Bench Upper', sensors:'O₂ · LEL · CO · H₂S · PID'}
 ];
 
 // ---- form layouts ----
@@ -195,7 +195,9 @@ function fmReference(){
     ${row('O₂','19.5% to under 23.5%')}${row('LEL / LFL','under 10%')}${row('CO','under 35 ppm')}${row('H₂S','10 ppm or less')}${row('PH₃','0.3 ppm or less')}${row('NH₃','25 ppm or less')}</table></div>
     <p class="muted" style="font-size:12.5px;margin:6px 0 0">From the SC-TF1 confined space permit (App. Y, draft). OSHA 1910.146 calls air hazardous below 19.5% / above 23.5% O₂ or over 10% LFL.</p></div>
   <div class="card"><h3 style="margin:0 0 6px">Our meters</h3>${FM_MONITORS.map(m=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(m.name)}</b><div class="muted" style="font-size:13px">${esc(m.where)}</div><div style="font-size:13.5px">${m.sensors?'Sensors: '+esc(m.sensors):esc(m.note)}</div></div>`).join('')}
-    <p class="muted" style="font-size:12.5px;margin:8px 0 0">HazMat team meters aren’t loaded yet.</p></div>
+    <div class="fmtw" style="margin-top:8px"><table class="fmt"><tr><th style="text-align:left">Sensor</th><th style="text-align:left">Finds</th></tr>
+      ${row('O₂','Oxygen deficiency / enrichment')}${row('LEL','Fire and explosion (flammable gas)')}${row('CO','Exhaust and combustion')}${row('H₂S','Sewage and decomposition')}${row('PID','Chemical and fuel vapors (VOCs)')}</table></div>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">Our meters carry all five sensors. PID has no single entry number – any rise above the clean-air reading means find the source before entry.</p></div>
   <div class="card"><h3 style="margin:0 0 6px">Using the meter</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.45">
     <li>Bump test before the day’s use; note the last calibration date.</li>
     <li>Test in this order: <b>O₂ → flammables → toxics</b>.</li>

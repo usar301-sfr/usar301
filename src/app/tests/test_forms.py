@@ -22,7 +22,7 @@ async def main():
         # reference tab
         await pg.click('[data-fmtab="ref"]'); await pg.wait_for_timeout(200)
         v = (await pg.inner_text('#view')).lower()
-        check("reference shows limits + MultiRAE:", all(s in v for s in ['19.5% to under 23.5%','multirae','o₂ → flammables → toxics']), True)
+        check("reference shows limits + MultiRAE:", all(s in v for s in ['19.5% to under 23.5%','multirae','o₂ → flammables → toxics','sewage and decomposition','o₂ · lel · co · h₂s · pid']), True)
         await pg.click('[data-fmtab="forms"]'); await pg.wait_for_timeout(200)
         # --- trench ---
         await pg.click('#fmNewT'); await pg.wait_for_timeout(300)
@@ -52,8 +52,9 @@ async def main():
         await pg.click('[data-enout="0"]'); await pg.wait_for_timeout(150)
         check("timed out:", await pg.evaluate("!!fmCur().entry[0].tout"), True)
         # extra sensor
-        await pg.click('[data-sens="VOC"]'); await pg.wait_for_timeout(150)
-        check("VOC column added:", await pg.locator('#fmA_VOC').count(), 1)
+        check("PID column by default:", await pg.locator('#fmA_VOC').count(), 1)
+        await pg.click('[data-sens="PH3"]'); await pg.wait_for_timeout(150)
+        check("PH3 column added:", await pg.locator('#fmA_PH3').count(), 1)
         # print view
         await pg.click('#fmPrint'); await pg.wait_for_timeout(500)
         v = (await pg.inner_text('#view')).lower()
