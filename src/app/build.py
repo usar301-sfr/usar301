@@ -1,5 +1,5 @@
 import os; os.chdir(os.path.dirname(os.path.abspath(__file__))); os.makedirs('github', exist_ok=True)
-t=open('Index.template.html').read().replace('/*__SHORE__*/', open('shore.js').read())
+t=open('Index.template.html').read().replace('/*__SHORE__*/', open('shore.js').read()).replace('/*__FORMS__*/', open('forms.js').read())
 import base64
 _b64=lambda f: base64.b64encode(open(f,'rb').read()).decode()
 # Share-the-app QR codes (Menu ▸ Share the app): live link and sandbox link, built into the page

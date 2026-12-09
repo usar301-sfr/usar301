@@ -953,7 +953,7 @@ async function submit(entry){
 /* ---------- navigation ---------- */
 const MENU = [
   ['Truck', [['home','Overview','🏠'],['inventory','Logistics','📦'],['checkoff','Check-Off','✅'],['share','Share the app (QR code)','📱']]],
-  ['On scene', [['quick','Log Used / Returned','📝'],['shore','Shore Builder','🔨'],['squads','Still out','👥'],['alerts','Alerts','🚨'],['weather','Weather','🌦️']]],
+  ['On scene', [['quick','Log Used / Returned','📝'],['shore','Shore Builder','🔨'],['forms','Trench & Confined Space','🚧'],['squads','Still out','👥'],['alerts','Alerts','🚨'],['weather','Weather','🌦️']]],
   ['Records', [['closeout','Close Out a Call / Training','🏁'],['history','History','📜'],['restock','Restock List','🛒'],['log','Activity Log','🗂️'],['reports','Reports','📊']]],
   ['Help', [['tickets','Ideas & Issues','💡'],['cuts','Shoring Cut Sheet','📐'],['help','How to use','❓']]]
 ];
@@ -2589,6 +2589,7 @@ checkoff(){
 }
 };
 
+/*__FORMS__*/
 S.route = 'home';
 refresh().then(()=>{ if(!S.me) signIn(()=>render()); flushOutbox(); });
 // Offline mode: keep a saved copy of the app + FOG pages on the phone (GitHub Pages copy only – not the Apps Script page or a local file)
