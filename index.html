@@ -466,7 +466,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1796851065";
+<script>window.USAR301_BUILD="1797299132";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -2937,7 +2937,7 @@ checkoff(){
 .fmseg{display:flex;gap:4px;flex:none}.fmseg button{min-width:48px;min-height:42px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer}
 .fmseg button.on{background:var(--sel);color:#fff;border-color:var(--sel)}.fmseg button.on[data-v="No"]{background:var(--miss);border-color:var(--miss)}.fmseg button.on[data-v="Yes"]{background:var(--ok);border-color:var(--ok)}
 .fmchips{display:flex;flex-wrap:wrap;gap:6px}.fmchips .chip{white-space:normal;text-align:left}
-.fmgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.fmgrid .full{grid-column:1/-1}@media(max-width:360px){.fmgrid{grid-template-columns:1fr}}
+.fmgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.fmgrid>div{min-width:0}.fmgrid input[type=date],.fmgrid input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;box-sizing:border-box}.fmgrid input::-webkit-date-and-time-value{text-align:left}.fmgrid .full{grid-column:1/-1}@media(max-width:360px){.fmgrid{grid-template-columns:1fr}}
 .fmhz{margin:4px 0 6px}.fmhz .in{margin:0}
 .fmair{border-radius:10px;padding:10px 12px;font-weight:800;margin:8px 0;font-size:15px}
 .fmair.ok{background:var(--ok-bg);color:var(--ok)}.fmair.bad{background:var(--miss-bg);color:var(--miss)}.fmair.none,.fmair.inc,.fmair.due{background:var(--short-bg);color:var(--short)}
@@ -2946,6 +2946,9 @@ checkoff(){
 table.fmt th{font-size:11.5px;color:var(--muted)}table.fmt th small{display:block;font-weight:500}table.fmt td.bad{background:var(--miss-bg);color:var(--miss);font-weight:800}table.fmt td.l{text-align:left;white-space:normal}
 .fmadd{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin-top:8px}.fmadd label{font-size:11px;font-weight:700;color:var(--muted);display:block;text-align:center}
 .fmadd .in{margin:0;padding:10px 4px;text-align:center;font-size:16px}
+.fmq{margin-top:6px}.fmq .chip{min-height:38px;padding:7px 12px;font-size:13.5px}
+.fmadd .in.chg{border-color:var(--sel);font-weight:800}.fmadd .in.bad{border-color:var(--miss);background:var(--miss-bg);color:var(--miss);font-weight:800}
+.fmlvl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.fmlvl>span{font-size:12.5px;font-weight:700;color:var(--muted)}.fmlvl .chip{min-height:38px;padding:7px 12px;font-size:13.5px}
 .fmx{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 8px}
 .fmcard{cursor:pointer}.fmcard h3{margin:0 0 2px;font-size:16px}.fmcard p{margin:0;font-size:13px;color:var(--muted)}
 .fmok{color:var(--ok);font-weight:800}.fmbad{color:var(--miss);font-weight:800}
@@ -2976,6 +2979,7 @@ const FG = {
   HCN:{n:'HCN', u:'ppm', lim:'no limit set'},
   VOC:{n:'PID', u:'ppm', lim:'note rise'},
   OT:{n:'Other', u:'', lim:'no limit set'} };
+const AIR0={O2:'20.9',LEL:'0',CO:'0',H2S:'0',VOC:'0.0',PH3:'0',NH3:'0',HCN:'0',OT:''}; // clean-air starting point for a new reading
 const FG_BASE=['O2','LEL','CO','H2S','VOC'], FG_EXTRA=['PH3','NH3','HCN','OT'];
 const fmSens = F => [...FG_BASE, ...FG_EXTRA.filter(g=>(F.extra||[]).includes(g))];
 const fgBad = (g,v) => { if(v===''||v==null) return false; const n=Number(v), G=FG[g]; return !!(G&&G.ok&&!isNaN(n)&&!G.ok(n)); };
@@ -3003,6 +3007,8 @@ const FM_MONITORS = [
 
 // ---- form layouts ----
 const YN = (k,l) => ({k,l,t:'yn'});
+const fmMon1 = () => FM_MONITORS.length===1? FM_MONITORS[0].name : '';
+const fmAddH = (t,h) => { const m=/^(\d{1,2}):(\d{2})/.exec(t||fmNowT()); if(!m) return ''; const H=(+m[1]+h)%24; return String(H).padStart(2,'0')+':'+m[2]; };
 const FM_SPEC = {
  trench:{ title:'Trench Rescue Tactical Worksheet', short:'Trench', src:'SC-TF1 Ops Manual App. U (draft) + USAR 301 additions', sec:[
   {h:'Incident', it:[{k:'date',l:'Date',t:'date',pre:fmToday,half:1},{k:'onscene',l:'On-scene time',t:'time',pre:fmNowT,half:1},
@@ -3012,22 +3018,22 @@ const FM_SPEC = {
   {h:'Initial actions', it:[YN('endw','Approach from end walls'),YN('witness','Interview witnesses'),YN('ladders','Ladders'),YN('edge','Edge protection'),
     YN('spoil','Clear spoil (3′)'),YN('shovel','Rescue shovel'),YN('mark','Victim location marked'),YN('fissure','Fissure'),YN('drop','Victim protection (drop panels)'),
     YN('vib','Eliminate vibration sources'),YN('hydro','HydroVac – specify “to move soil”'),
-    {k:'lkl',l:'Last known location'},{k:'nvic',l:'Number of victims',t:'num',half:1},{k:'purpose',l:'Purpose of trench',half:1},{k:'addl',l:'Additional resources'}]},
+    {k:'lkl',l:'Last known location',ch:['Center of trench','Near an end wall','Under spoil pile','Under collapse','Unknown']},{k:'nvic',l:'Number of victims',t:'num',ch:['1','2','3','4+']},{k:'purpose',l:'Purpose of trench',ch:['Sewer','Water line','Storm drain','Gas line','Electric / telecom','Foundation / footing']},{k:'addl',l:'Additional resources',t:'multi',oth:1,o:['ALS / EMS','More TRT','Vac truck','Utility company','Heavy equipment','Police','More lumber']}]},
   {h:'Victim & medical', add:1, note:'Long entrapment: have ALS ready for crush syndrome before the victim is freed.', it:[
-    {k:'vcond',l:'Victim condition'},{k:'vdepth',l:'How deep buried / position'},{k:'als',l:'ALS / transport unit assigned'}]},
+    {k:'vcond',l:'Victim condition',ch:['Conscious / talking','Conscious – confused','Unconscious','Not visible']},{k:'vdepth',l:'How deep buried / position',ch:['Ankles','Knees','Waist','Chest','Head / fully buried']},{k:'als',l:'ALS / transport unit assigned',ch:['Medic on scene','Medic requested']}]},
   {h:'Trench hazards', it:[{k:'haz',l:'Collapse hazards',t:'multi',o:['Spoil slide','Wall shear','Slough-in','Shoring failure']},{k:'hzoth',l:'Other'},
     YN('water','Water / pump'),{k:'soil',l:'Soil conditions',t:'pick',o:['Type A','Type B','Type C','Unknown']},
     YN('ugas','Utilities – gas'),YN('uelec','Utilities – electrical'),YN('uwat','Utilities – water')]},
   {h:'Air monitoring', note:'Entry limits: O₂ 19.5–23.5% · LEL under 10% · CO under 35 ppm · H₂S 10 ppm or less.', it:[
-    {k:'mon',l:'Meter used',t:'mon'},YN('bump','Bump tested today'),{t:'air'}]},
-  {h:'Operations', it:[YN('brief','Pre-entry briefing'),{k:'prim',l:'Primary shoring'},{k:'secd',l:'Secondary shoring'},{k:'tab',l:'Tab data'},
+    {k:'mon',l:'Meter used',t:'mon',pre:fmMon1},YN('bump','Bump tested today'),{t:'air'}]},
+  {h:'Operations', it:[YN('brief','Pre-entry briefing'),{k:'prim',l:'Primary shoring',ch:['Pneumatic struts','Timber struts','Screw jacks','Hydraulic shores','Trench box','Panels + struts']},{k:'secd',l:'Secondary shoring',ch:['Pneumatic struts','Timber struts','Screw jacks','Hydraulic shores','Trench box','Panels + struts']},{k:'tab',l:'Tab data'},
     YN('edge2','Edge protection'),YN('gird','Girders / bridging'),YN('vent','Ventilation'),YN('perim','Perimeter control'),YN('light','Lighting'),YN('loto','Lockout / tagout')]},
   {h:'Communications', add:1, it:[{k:'chan',l:'Radio channel / talkgroup'},{k:'cmeth',l:'With rescuers in the trench',t:'multi',o:['Radio','Voice','Hard line']}]},
-  {h:'Scene management', it:[{k:'ic',l:'Incident Commander',half:1},{k:'so',l:'Safety Officer',half:1,add:1},{k:'rl',l:'Rescue Leader',half:1},{k:'panel',l:'Panel Team Lead',half:1},
-    {k:'shl',l:'Shoring Team Lead',half:1},{k:'cut',l:'Cutting / Supplemental Station',half:1},{k:'ropes',l:'Removal / Ropes',half:1},
-    {k:'rit',l:'RIT / backup rescue team',half:1,add:1},{k:'ritloc',l:'RIT staged at',add:1}]},
+  {h:'Scene management', it:[{k:'ic',crew:1,l:'Incident Commander',half:1},{k:'so',crew:1,l:'Safety Officer',half:1,add:1},{k:'rl',crew:1,l:'Rescue Leader',half:1},{k:'panel',crew:1,l:'Panel Team Lead',half:1},
+    {k:'shl',crew:1,l:'Shoring Team Lead',half:1},{k:'cut',crew:1,l:'Cutting / Supplemental Station',half:1},{k:'ropes',crew:1,l:'Removal / Ropes',half:1},
+    {k:'rit',crew:1,l:'RIT / backup rescue team',half:1,add:1},{k:'ritloc',l:'RIT staged at',add:1}]},
   {h:'Go / no-go before first entry', add:1, it:[{t:'gonogo'}]},
-  {h:'Scene diagram', it:[{k:'w',l:'Width (ft)',t:'num',half:1},{k:'d',l:'Depth (ft)',t:'num',half:1},{k:'L',l:'Lip to FURTHEST failure – “L” (ft)',t:'num'},
+  {h:'Scene diagram', it:[{k:'w',l:'Width (ft)',t:'num',ch:['2','3','4','6','8']},{k:'d',l:'Depth (ft)',t:'num',ch:['4','6','8','10','12','15']},{k:'L',l:'Lip to FURTHEST failure – “L” (ft)',t:'num'},
     {k:'sketch',l:'Sketch notes (draw on the printed copy)',t:'area'}]},
   {h:'Personnel accountability', it:[{t:'entry', roles:['Patient care','Shoring','Other']}]},
   {h:'Incident termination', it:[YN('acct','Personnel accountability'),YN('eqrem','Equipment removed'),YN('secured','Scene secured'),YN('debrief','Debriefing'),
@@ -3036,9 +3042,9 @@ const FM_SPEC = {
  cs:{ title:'Confined Space Entry Permit', short:'Confined space', src:'SC-TF1 Ops Manual App. Y (draft) + USAR 301 additions', sec:[
   {h:'Permit', note:'Valid for one shift only · post near the entry point · keep on file one year.', it:[
     {k:'date',l:'Date',t:'date',pre:fmToday,half:1},{k:'inc',l:'Incident #',pre:()=>S.ctx.incident||'',half:1},
-    {k:'entryT',l:'Entry time',t:'time',pre:fmNowT,half:1},{k:'expT',l:'Permit expiration time',t:'time',half:1},
-    {k:'space',l:'Confined space name / ID'},{k:'loc',l:'Location',pre:()=>S.ctx.details||''},
-    {k:'reason',l:'Reason for entry',t:'pick',o:['Rescue','Recovery','Training','Other'],add:1},{k:'reasonTx',l:'Reason details'},
+    {k:'entryT',l:'Entry time',t:'time',pre:fmNowT},{k:'expT',l:'Permit expiration time',t:'time',plus:[4,8,12]},
+    {k:'space',l:'Confined space name / ID',ch:['Manhole','Vault','Tank','Pit','Silo / hopper','Pipe / culvert','Lift station','Training prop']},{k:'loc',l:'Location',pre:()=>S.ctx.details||''},
+    {k:'reason',l:'Reason for entry',t:'pick',o:['Rescue','Recovery','Training','Other'],add:1,pre:()=>S.ctx.kind==='Training'?'Training':''},{k:'reasonTx',l:'Reason details'},
     {k:'epoint',l:'Entry point',t:'multi',o:['Top','Bottom','Side']},{k:'comm',l:'Communication used',t:'multi',o:['Voice','Hand signal','Radio','Other']},
     {k:'chan',l:'Radio channel',add:1}]},
   {h:'Atmospheric hazards', it:[{k:'athz',l:'Present or potentially present',t:'multi',o:['O₂ deficient <19.5%','O₂ enriched ≥23.5%','Airborne combustible dust','Flammable gas/vapor ≥10% LFL','Toxic gas/vapor ≥PEL','Other']},
@@ -3047,19 +3053,19 @@ const FM_SPEC = {
     {k:'enctl',l:'Control',t:'multi',o:['LOTO fill / emptying equipment','Lock gates','Block spouts / pipes','Drain / empty','Lifeline use']}]},
   {h:'Other hazards', note:'Mark Yes and write the control used.', it:[...['Egress','Insufficient lighting','Chemical','Mechanical (unguarded items)','Electrical','Fall','Respiratory','Skin','Heat / cold','Snake, rodent, animal & insect','Vehicle','Noise']
     .map((l,i)=>({k:'hz'+i,l,t:'hz'})),{k:'othhz',l:'Other hazards & control',t:'area'}]},
-  {h:'Safety & emergency rescue', note:'Entrants always wear hard hats, work boots and eyewear.', it:[{k:'rescNum',l:'Rescue / Fire contact #'},
+  {h:'Safety & emergency rescue', note:'Entrants always wear hard hats, work boots and eyewear.', it:[{k:'rescNum',l:'Rescue / Fire contact #',pre:()=>'911',ch:['911','Dispatch by radio']},
     YN('secure','Entry area secure'),YN('loto','LOTO / de-energization & isolation'),YN('light','Lighting (rated for type of space/work)'),YN('hotwork','Hot work permit'),
     YN('gfci','GFCI equipment'),YN('nonspark','Non-sparking tools'),YN('harness','Safety harness & lifeline or retrieval line'),YN('ppeinsp','PPE inspection completed before use'),
-    YN('mech','Mechanical retrieval device'),YN('resp','Respirator'),YN('hear','Hearing protection'),{k:'othppe',l:'Other PPE'},
-    YN('resq','Rescue equipment available'),{k:'resqT',l:'Rescue equipment type'},YN('standby','Standby personnel used'),{k:'standbyN',l:'Standby name(s)'},
-    YN('cpr','CPR-trained person available'),{k:'cprN',l:'CPR-trained name(s)'}]},
+    YN('mech','Mechanical retrieval device'),YN('resp','Respirator'),YN('hear','Hearing protection'),{k:'othppe',l:'Other PPE',t:'multi',oth:1,o:['SCBA','Supplied air (SAR)','APR','Gloves','Chemical suit','Knee / elbow pads']},
+    YN('resq','Rescue equipment available'),{k:'resqT',l:'Rescue equipment type',t:'multi',oth:1,o:['Tripod','Davit arm','Mechanical advantage','SKED','Stokes basket','Wristlets / harness','SCBA / SAR']},YN('standby','Standby personnel used'),{k:'standbyN',crew:1,l:'Standby name(s)'},
+    YN('cpr','CPR-trained person available'),{k:'cprN',crew:1,l:'CPR-trained name(s)'}]},
   {h:'Atmospheric monitoring', note:'Acceptable entry: O₂ 19.5–23.5% · LFL under 10% · CO under 35 ppm · H₂S 10 ppm or less · PH₃ 0.3 or less · NH₃ 25 or less. First reading = pre-entry. Test every ½ hour unless the entrant wears the meter.', it:[
-    {k:'mon',l:'Meter used',t:'mon'},YN('cal','Monitor calibrated'),{k:'calD',l:'Date calibrated',t:'date'},YN('func','Monitor functioning correctly'),
+    {k:'mon',l:'Meter used',t:'mon',pre:fmMon1},YN('cal','Monitor calibrated'),{k:'calD',l:'Date calibrated',t:'date'},YN('func','Monitor functioning correctly'),
     YN('bump','Bump tested against known gas'),YN('cont','Entrant wears the meter continuously'),{t:'air'}]},
   {h:'Entrants & attendants', note:'Each person signs: “I have been trained for the confined space job duties assigned and agree with the conditions on the permit.”', it:[
     {k:'entrants',l:'Entrant(s)',t:'people'},{k:'attend',l:'Attendant(s)',t:'people'},{t:'entry', roles:[], add:1}]},
   {h:'Authorization', note:'Entry Supervisor: I certify all conditions and actions necessary for safe entry have been performed and the entry is authorized.', it:[{t:'auth'}]},
-  {h:'Cancellation', it:[{k:'cancT',l:'Permit cancellation time',t:'time',half:1},YN('retcond','Space returned to owner / operating condition'),{k:'cancBy',l:'Entry Supervisor (cancel)'},
+  {h:'Cancellation', it:[{k:'cancT',l:'Permit cancellation time',t:'time',half:1},YN('retcond','Space returned to owner / operating condition'),{k:'cancBy',crew:1,l:'Entry Supervisor (cancel)'},
     YN('trained','Training for the job & tasks is documented')]},
   {h:'Notes', it:[{k:'notes',l:'Notes',t:'area'}]} ]}
 };
@@ -3076,7 +3082,7 @@ function fmItem(F,it){ const v=F.f[it.k]??'', A=it.add?' <span class="tag" style
   case 'yn': return `<div class="fmyn"><span>${esc(it.l)}${A}</span><div class="fmseg">${['Yes','No','NA'].map(o=>`<button data-yn="${it.k}" data-v="${o}" class="${v===o?'on':''}">${o}</button>`).join('')}</div></div>`;
   case 'hz': return `<div class="fmyn"><span>${esc(it.l)}</span><div class="fmseg">${['Yes','No'].map(o=>`<button data-yn="${it.k}" data-v="${o}" class="${v===o?'on':''}">${o}</button>`).join('')}</div></div>${v==='Yes'?`<div class="fmhz"><input class="in" data-fk="${it.k}_c" placeholder="Type / control used" value="${esc(F.f[it.k+'_c']||'')}"></div>`:''}`;
   case 'pick': return `<div class="${it.half?'':'full'}">${lab}<div class="fmchips">${it.o.map(o=>`<button class="chip ${v===o?'on':''}" data-pk="${it.k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
-  case 'multi': { const a=Array.isArray(v)?v:[]; return `<div class="full">${lab}<div class="fmchips">${it.o.map(o=>`<button class="chip ${a.includes(o)?'on':''}" data-ml="${it.k}" data-v="${esc(o)}">${a.includes(o)?'✓ ':''}${esc(o)}</button>`).join('')}</div></div>`; }
+  case 'multi': { const a=Array.isArray(v)?v:[]; return `<div class="full">${lab}<div class="fmchips">${it.o.map(o=>`<button class="chip ${a.includes(o)?'on':''}" data-ml="${it.k}" data-v="${esc(o)}">${a.includes(o)?'✓ ':''}${esc(o)}</button>`).join('')}</div>${it.oth?`<input class="in" data-fk="${it.k}_o" placeholder="Other – type it" value="${esc(F.f[it.k+'_o']||'')}" style="margin-top:6px">`:''}</div>`; }
   case 'area': return `<div class="full">${lab}<textarea class="in" rows="3" data-fk="${it.k}">${esc(v)}</textarea></div>`;
   case 'mon': return `<div class="full">${lab}<input class="in" data-fk="${it.k}" list="fmMonList" placeholder="Pick or type the meter" value="${esc(v)}"><datalist id="fmMonList">${FM_MONITORS.map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist></div>`;
   case 'air': return fmAirBlock(F);
@@ -3084,14 +3090,20 @@ function fmItem(F,it){ const v=F.f[it.k]??'', A=it.add?' <span class="tag" style
   case 'people': return fmPeople(F,it);
   case 'gonogo': return fmGoNoGo(F);
   case 'auth': return fmAuth(F);
-  default: { const ty=it.t==='date'?'date':it.t==='time'?'time':'text', im=it.t==='num'?' inputmode="decimal"':'';
-    return `<div class="${it.half?'':'full'}">${lab}<input class="in" type="${ty}"${im} data-fk="${it.k}" value="${esc(v)}"></div>`; } } }
-function fmAirBlock(F){ const sens=fmSens(F), dep=F.type==='trench';
+  default: { const ty=it.t==='date'?'date':it.t==='time'?'time':'text', im=it.t==='num'?' inputmode="decimal"':'', ls=it.crew?' list="fmCrew" placeholder="Pick or type a name"':'';
+    const q = it.ch? `<div class="fmchips fmq">${it.ch.map(o=>`<button class="chip ${String(v)===o?'on':''}" data-qk="${it.k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
+      : it.plus? `<div class="fmchips fmq">${it.plus.map(h=>{ const t=fmAddH(F.f.entryT,h); return `<button class="chip ${v&&v===t?'on':''}" data-tp="${it.k}" data-h="${h}">+${h} h${t?' · '+fmTime(fmToday()+'T'+t):''}</button>`; }).join('')}</div>` : '';
+    return `<div class="${it.half&&!it.ch&&!it.plus?'':'full'}">${lab}<input class="in" type="${ty}"${im}${ls} data-fk="${it.k}" value="${esc(v)}">${q}</div>`; } } }
+const FM_LVL = { trench:['Lip','2 ft','4 ft','6 ft','8 ft','10 ft','12 ft'], cs:['Top','Middle','Bottom'] };
+function fmAirBlock(F){ const sens=fmSens(F), dep=F.type==='trench', lv=(S.fm&&S.fm.lvl)||'';
   return `<div class="full">${airBanner(F)}
-  ${F.air.length?`<div class="fmtw"><table class="fmt"><tr><th>Time</th>${dep?'<th>Depth<small>ft</small></th>':''}${sens.map(g=>`<th>${FG[g].n}<small>${esc(FG[g].lim)}</small></th>`).join('')}<th></th></tr>
-    ${F.air.map((r,i)=>`<tr><td>${fmTime(r.t)}${F.type==='cs'&&i===0?'<br><small class="muted">pre-entry</small>':''}</td>${dep?`<td>${esc(r.depth??'')}</td>`:''}${sens.map(g=>`<td class="${fgBad(g,r[g])?'bad':''}">${esc(r[g]??'')}</td>`).join('')}<td><button class="fmx" data-airdel="${i}" aria-label="Remove reading">✕</button></td></tr>`).join('')}</table></div>`:''}
-  <div class="fmadd">${dep?`<div><label>Depth ft</label><input class="in" id="fmA_depth" inputmode="decimal"></div>`:''}${sens.map(g=>`<div><label>${FG[g].n} ${FG[g].u}</label><input class="in" id="fmA_${g}" inputmode="decimal"></div>`).join('')}</div>
-  <button class="btn primary block" id="fmAirAdd" style="margin-top:8px">+ Add reading (${fmNowT()})</button>
+  ${F.air.length?`<div class="fmtw"><table class="fmt"><tr><th>Time</th>${dep?'<th>Depth<small>ft</small></th>':'<th>Level</th>'}${sens.map(g=>`<th>${FG[g].n}<small>${esc(FG[g].lim)}</small></th>`).join('')}<th></th></tr>
+    ${F.air.map((r,i)=>`<tr><td>${fmTime(r.t)}${F.type==='cs'&&i===0?'<br><small class="muted">pre-entry</small>':''}</td>${dep?`<td>${esc(r.depth??'')}</td>`:`<td>${esc(r.lvl||'')}</td>`}${sens.map(g=>`<td class="${fgBad(g,r[g])?'bad':''}">${esc(r[g]??'')}</td>`).join('')}<td><button class="fmx" data-airdel="${i}" aria-label="Remove reading">✕</button></td></tr>`).join('')}</table></div>`:''}
+  <label class="f" style="margin-top:10px">New reading</label>
+  <p class="fmnote" style="margin:0">Starts at clean air (O₂ 20.9 · everything else 0). Tap a box and type only what the meter shows differently.</p>
+  <div class="fmlvl"><span>${dep?'Depth:':'Sample at:'}</span>${FM_LVL[F.type].map(o=>`<button class="chip ${lv===o?'on':''}" data-alvl="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+  <div class="fmadd">${dep?`<div><label>Depth ft</label><input class="in" id="fmA_depth" inputmode="decimal" value="${esc(dep&&lv?String(parseFloat(lv)||0):'')}"></div>`:''}${sens.map(g=>`<div><label>${FG[g].n} ${FG[g].u}</label><input class="in" id="fmA_${g}" inputmode="decimal" data-a0="${AIR0[g]}" value="${AIR0[g]}"></div>`).join('')}</div>
+  <button class="btn primary block" id="fmAirAdd" style="margin-top:8px">+ Add reading (${fmTime(new Date())})</button>
   <div class="fmchips" style="margin-top:8px"><span class="muted" style="font-size:12.5px;align-self:center">More sensors:</span>${FG_EXTRA.map(g=>`<button class="chip ${(F.extra||[]).includes(g)?'on':''}" data-sens="${g}">${FG[g].n}</button>`).join('')}</div></div>`; }
 function fmEntryBlock(F,it){ const inNow=F.entry.filter(e=>!e.tout), roles=it.roles||[];
   const mins=e=>Math.round(((e.tout?new Date(e.tout):new Date())-new Date(e.tin))/60000);
@@ -3100,8 +3112,7 @@ function fmEntryBlock(F,it){ const inNow=F.entry.filter(e=>!e.tout), roles=it.ro
   ${F.entry.length?`<div class="fmtw"><table class="fmt"><tr><th style="text-align:left">Rescuer</th><th>In</th><th>Out</th><th>Min</th>${roles.length?'<th>Role</th>':''}<th></th></tr>
     ${F.entry.map((e,i)=>`<tr><td class="l">${esc(e.n)}</td><td>${fmTime(e.tin)}</td><td>${e.tout?fmTime(e.tout):`<button class="btn" data-enout="${i}" style="min-height:38px;padding:6px 12px">Out</button>`}</td><td>${mins(e)}</td>${roles.length?`<td>${esc(e.role||'')}</td>`:''}<td><button class="fmx" data-endel="${i}" aria-label="Remove">✕</button></td></tr>`).join('')}</table></div>`:''}
   <div class="row" style="margin-top:8px;flex-wrap:wrap"><input class="in" id="fmEnName" list="fmCrew" placeholder="Rescuer name" style="margin:0;flex:1;min-width:150px">
-  ${roles.length?`<select class="in" id="fmEnRole" style="margin:0;width:auto">${roles.map(r=>`<option>${esc(r)}</option>`).join('')}</select>`:''}<button class="btn primary" id="fmEnIn">In now</button></div>
-  <datalist id="fmCrew">${[...new Set((S.crew||[]).map(c=>c.name))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`; }
+  ${roles.length?`<select class="in" id="fmEnRole" style="margin:0;width:auto">${roles.map(r=>`<option>${esc(r)}</option>`).join('')}</select>`:''}<button class="btn primary" id="fmEnIn">In now</button></div></div>`; }
 function fmPeople(F,it){ const L=(F.ppl[it.k]=F.ppl[it.k]||[]);
   return `<div class="full"><label class="f">${esc(it.l)}</label>${L.map((p,i)=>`<div class="fmyn"><span><b>${esc(p.n)}</b> <span class="muted" style="font-size:12.5px">signed ${fmTime(p.t)}</span></span><button class="fmx" data-pdel="${it.k}" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}
   <div class="row" style="margin-top:6px"><input class="in" id="fmP_${it.k}" list="fmCrew" placeholder="Name" style="margin:0;flex:1"><button class="btn" data-padd="${it.k}">Sign</button></div></div>`; }
@@ -3120,7 +3131,7 @@ function fmReference(){
   const row=(a,b)=>`<tr><td class="l">${a}</td><td class="l">${b}</td></tr>`;
   return `<div class="card"><h3 style="margin:0 0 6px">Air – acceptable entry limits</h3><div class="fmtw"><table class="fmt"><tr><th style="text-align:left">Gas</th><th style="text-align:left">Enter only if</th></tr>
     ${row('O₂','19.5% to under 23.5%')}${row('LEL / LFL','under 10%')}${row('CO','under 35 ppm')}${row('H₂S','10 ppm or less')}${row('PH₃','0.3 ppm or less')}${row('NH₃','25 ppm or less')}</table></div>
-    <p class="muted" style="font-size:12.5px;margin:6px 0 0">From the SC-TF1 confined space permit (App. Y, draft). OSHA 1910.146 calls air hazardous below 19.5% / above 23.5% O₂ or over 10% LFL.</p></div>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">OSHA 1910.146 calls air hazardous below 19.5% / above 23.5% O₂ or over 10% LFL.</p></div>
   <div class="card"><h3 style="margin:0 0 6px">Our meters</h3>${FM_MONITORS.map(m=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(m.name)}</b><div class="muted" style="font-size:13px">${esc(m.where)}</div><div style="font-size:13.5px">${m.sensors?'Sensors: '+esc(m.sensors):esc(m.note)}</div></div>`).join('')}
     <div class="fmtw" style="margin-top:8px"><table class="fmt"><tr><th style="text-align:left">Sensor</th><th style="text-align:left">Finds</th></tr>
       ${row('O₂','Oxygen deficiency / enrichment')}${row('LEL','Fire and explosion (flammable gas)')}${row('CO','Exhaust and combustion')}${row('H₂S','Sewage and decomposition')}${row('PID','Chemical and fuel vapors (VOCs)')}</table></div>
@@ -3155,7 +3166,8 @@ forms(){ S.fm=S.fm||{tab:'forms'}; const L=fmList(), open=L.filter(f=>f.status!=
 form(){ const F=fmCur(); if(!F) return `<h1>Form not found</h1><div class="empty">It may have been deleted on this phone.</div>`;
   if(S.fm.print) return fmPrintDoc(F);
   const P=FM_SPEC[F.type];
-  return `<h1 style="font-size:22px">${esc(P.title)}${F.status==='done'?' <span class="tag">Closed</span>':''}</h1><p class="sub" style="margin-top:-4px">${esc(P.src)} · saves as you type</p>
+  return `<h1 style="font-size:22px">${esc(P.title)}${F.status==='done'?' <span class="tag">Closed</span>':''}</h1><p class="sub" style="margin-top:-4px">Saves as you type · on this phone</p>
+  <datalist id="fmCrew">${[...new Set((S.crew||[]).map(c=>c.name))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   ${P.sec.map(s=>`<div class="card fmsec"><h3>${esc(s.h)}${s.add?' <span class="tag" style="font-size:10.5px;padding:1px 7px">added</span>':''}</h3>${s.note?`<p class="fmnote">${esc(s.note)}</p>`:''}
     ${s.it.some(it=>!it.t||['date','time','num','pick','area','mon'].includes(it.t)) && !s.it.some(it=>['yn','hz'].includes(it.t)) ? `<div class="fmgrid">${s.it.map(it=>fmItem(F,it)).join('')}</div>`
       : s.it.map(it=>['yn','hz'].includes(it.t)? fmItem(F,it) : `<div class="fmgrid">${fmItem(F,it)}</div>`).join('')}</div>`).join('')}
@@ -3164,10 +3176,10 @@ form(){ const F=fmCur(); if(!F) return `<h1>Form not found</h1><div class="empty
 });
 
 function fmPrintDoc(F){ const P=FM_SPEC[F.type], img=(document.querySelector('#homeBtn img')||{}).src||'';
-  const val=(it)=>{ const v=F.f[it.k]; if(it.t==='multi') return (v||[]).join(', '); if(it.t==='hz') return (v||'')+(F.f[it.k+'_c']?' – '+F.f[it.k+'_c']:''); return v??''; };
+  const val=(it)=>{ const v=F.f[it.k]; if(it.t==='multi') return [...(v||[]), F.f[it.k+'_o']].filter(Boolean).join(', '); if(it.t==='hz') return (v||'')+(F.f[it.k+'_c']?' – '+F.f[it.k+'_c']:''); return v??''; };
   const rows=s=>s.it.map(it=>{
-    if(it.t==='air'){ const sens=fmSens(F), dep=F.type==='trench'; return `<tr><td colspan="2"><table><tr><th>Time</th>${dep?'<th>Depth ft</th>':''}${sens.map(g=>`<th>${FG[g].n} (${esc(FG[g].lim)})</th>`).join('')}<th>By</th></tr>
-      ${F.air.map(r=>`<tr><td>${fmTime(r.t)}</td>${dep?`<td>${esc(r.depth??'')}</td>`:''}${sens.map(g=>`<td class="${fgBad(g,r[g])?'bad':''}">${esc(r[g]??'')}</td>`).join('')}<td>${esc(r.by||'')}</td></tr>`).join('')||`<tr><td colspan="${sens.length+3}">No readings</td></tr>`}</table></td></tr>`; }
+    if(it.t==='air'){ const sens=fmSens(F), dep=F.type==='trench'; return `<tr><td colspan="2"><table><tr><th>Time</th><th>${dep?'Depth ft':'Level'}</th>${sens.map(g=>`<th>${FG[g].n} (${esc(FG[g].lim)})</th>`).join('')}<th>By</th></tr>
+      ${F.air.map(r=>`<tr><td>${fmTime(r.t)}</td><td>${esc(dep?(r.depth??''):(r.lvl||''))}</td>${sens.map(g=>`<td class="${fgBad(g,r[g])?'bad':''}">${esc(r[g]??'')}</td>`).join('')}<td>${esc(r.by||'')}</td></tr>`).join('')||`<tr><td colspan="${sens.length+3}">No readings</td></tr>`}</table></td></tr>`; }
     if(it.t==='entry') return `<tr><td colspan="2"><table><tr><th>Rescuer</th><th>Time in</th><th>Time out</th><th>Minutes</th>${(it.roles||[]).length?'<th>Role</th>':''}</tr>
       ${F.entry.map(e=>`<tr><td>${esc(e.n)}</td><td>${fmTime(e.tin)}</td><td>${fmTime(e.tout)}</td><td>${e.tout?Math.round((new Date(e.tout)-new Date(e.tin))/60000):''}</td>${(it.roles||[]).length?`<td>${esc(e.role||'')}</td>`:''}</tr>`).join('')||'<tr><td colspan="5">No entries</td></tr>'}</table></td></tr>`;
     if(it.t==='people') return `<tr><td class="k">${esc(it.l)}</td><td>${(F.ppl[it.k]||[]).map(p=>`${esc(p.n)} (signed ${fmTime(p.t)})`).join('<br>')}</td></tr>`;
@@ -3175,7 +3187,7 @@ function fmPrintDoc(F){ const P=FM_SPEC[F.type], img=(document.querySelector('#h
     if(it.t==='auth') return `<tr><td class="k">Entry authorized by Entry Supervisor</td><td>${F.f.authT?`${esc(F.f.supN||'')} at ${fmTime(F.f.authT)}`:'Not authorized'}</td></tr>`;
     return `<tr><td class="k">${esc(it.l)}</td><td>${esc(val(it))}</td></tr>`; }).join('');
   return `<div class="fmdoc"><div class="row noprint" style="margin-bottom:10px"><button class="btn" id="fmPrBack">‹ Back to form</button><button class="btn dark" id="fmPrGo">Print / Save PDF</button></div>
-   <div class="row" style="gap:10px">${img?`<img src="${img}" alt="" style="width:48px;height:48px">`:''}<div><h1>${esc(P.title)}</h1><div>USAR 301 · Summerville Fire-Rescue Special Operations · ${esc(P.src)}</div>
+   <div class="row" style="gap:10px">${img?`<img src="${img}" alt="" style="width:48px;height:48px">`:''}<div><h1>${esc(P.title)}</h1><div>USAR 301 · Summerville Fire-Rescue Special Operations</div>
    <div>Started ${fmDate(F.created)} ${fmTime(F.created)}${F.by?' by '+esc(F.by):''} · ${F.status==='done'?'Closed':'Open'} · printed ${fmDate(new Date())} ${fmTime(new Date())}</div></div></div>
    ${P.sec.map(s=>`<h2>${esc(s.h)}</h2>${s.note?`<div style="font-size:11px;margin:0 0 3px">${esc(s.note)}</div>`:''}<table>${rows(s)}</table>`).join('')}</div>`; }
 
@@ -3188,10 +3200,17 @@ forms(){
 form(){ const F=fmCur(); if(!F) return; const v=$('#view');
   const keep=()=>{ const y=window.scrollY; F.upd=new Date().toISOString(); fmSave(); render(); window.scrollTo(0,y); };
   if(S.fm.print){ $('#fmPrBack').onclick=()=>{ S.fm.print=false; render(); }; $('#fmPrGo').onclick=()=>window.print(); return; }
-  v.oninput=e=>{ const k=e.target.dataset&&e.target.dataset.fk; if(!k) return; F.f[k]=e.target.value; F.upd=new Date().toISOString(); fmSave(); };
+  const aMark=el=>{ const g=el.id.slice(4), x=el.value.trim(); el.classList.toggle('chg', x!==(el.dataset.a0||'')); el.classList.toggle('bad', fgBad(g,x)); };
+  v.onfocusin=e=>{ if(e.target.closest&&e.target.closest('.fmadd')) setTimeout(()=>{ try{ e.target.select(); }catch(_){} },0); };
+  v.oninput=e=>{ if(e.target.dataset&&e.target.dataset.a0!=null){ aMark(e.target); return; } const k=e.target.dataset&&e.target.dataset.fk; if(!k) return; F.f[k]=e.target.value; F.upd=new Date().toISOString(); fmSave(); };
   v.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
     if(d.yn){ F.f[d.yn]= F.f[d.yn]===d.v? '' : d.v; keep(); }
     else if(d.pk){ F.f[d.pk]= F.f[d.pk]===d.v? '' : d.v; keep(); }
+    else if(d.qk){ F.f[d.qk]= F.f[d.qk]===d.v? '' : d.v; keep(); }
+    else if(d.tp){ const t=fmAddH(F.f.entryT,+d.h); F.f[d.tp]= F.f[d.tp]===t? '' : t; keep(); }
+    else if(d.alvl!=null){ S.fm.lvl= S.fm.lvl===d.alvl? '' : d.alvl; // no re-render: keep what was typed in the reading
+      b.parentNode.querySelectorAll('[data-alvl]').forEach(x=>x.classList.toggle('on', x.dataset.alvl===S.fm.lvl));
+      const dp=$('#fmA_depth'); if(dp) dp.value= S.fm.lvl? String(parseFloat(S.fm.lvl)||0) : ''; }
     else if(d.ml){ const a=Array.isArray(F.f[d.ml])?F.f[d.ml]:[]; F.f[d.ml]= a.includes(d.v)? a.filter(x=>x!==d.v) : [...a, d.v]; keep(); }
     else if(d.sens){ F.extra=F.extra||[]; F.extra= F.extra.includes(d.sens)? F.extra.filter(x=>x!==d.sens) : [...F.extra, d.sens]; keep(); }
     else if(d.airdel!=null){ if(confirm('Remove this air reading?')){ F.air.splice(+d.airdel,1); keep(); } }
@@ -3202,7 +3221,10 @@ form(){ const F=fmCur(); if(!F) return; const v=$('#view');
   const add=$('#fmAirAdd'); if(add) add.onclick=()=>{ const r={t:new Date().toISOString(), by:S.me?S.me.name:''}; let any=false;
     fmSens(F).forEach(g=>{ const x=$('#fmA_'+g).value.trim(); if(x!==''){ if(isNaN(Number(x))){ any=null; } r[g]=x; if(any!==null) any=true; } });
     if(any===null){ toast('Readings must be numbers'); return; } if(!any){ toast('Enter at least one reading'); return; }
+    const same=fmSens(F).every(g=>$('#fmA_'+g).value.trim()===AIR0[g]);
+    if(same && !confirm('Every box is still at the clean-air start (O₂ 20.9, everything else 0).\n\nSave it – is that what the meter shows right now?')) return;
     const dp=$('#fmA_depth'); if(dp&&dp.value.trim()) r.depth=dp.value.trim();
+    if(F.type!=='trench' && S.fm.lvl) r.lvl=S.fm.lvl;
     F.air.push(r); keep(); toast(rdBad(r)?'⛔ Out of limits – no entry':'Reading saved'); };
   const ein=$('#fmEnIn'); if(ein) ein.onclick=()=>{ const n=$('#fmEnName').value.trim(); if(!n){ toast('Type the rescuer’s name'); return; }
     if(F.entry.some(e=>!e.tout&&e.n.toLowerCase()===n.toLowerCase())){ toast(n+' is already in'); return; }
