@@ -163,7 +163,7 @@ function fmItem(F,it){ const v=F.f[it.k]??'', A=it.add?' <span class="tag" style
   case 'radio': { const z=(S.fm&&S.fm.rz)||'FD MAIN', sm='min-height:36px;padding:6px 11px;font-size:13px';
     return `<div class="full">${lab}<input class="in" data-fk="${it.k}" placeholder="Pick a zone, then a channel – or type it" value="${esc(v)}">
     <div class="fmchips fmq"><span class="muted" style="font-size:12.5px;align-self:center">Zone:</span>${Object.keys(FM_RADIO).map(n=>`<button class="chip ${n===z?'on':''}" data-rz="${esc(n)}" style="${sm}">${esc(n)}</button>`).join('')}</div>
-    <div class="fmchips fmq">${FM_RADIO[z].map(c=>{ const t=z+' · '+c; return `<button class="chip ${v===t?'on':''}" data-qk="${it.k}" data-v="${esc(t)}" style="${sm}">${esc(c)}</button>`; }).join('')}</div></div>`; }
+    <div class="fmchips fmq">${FM_RADIO[z].map(c=>{ const t=z+' · '+c; return `<button class="chip ${v===t?'on':''}" data-qk="${it.k}" data-v="${esc(t)}" style="${sm}">${v===t?'✓ ':''}${esc(c)}</button>`; }).join('')}</div></div>`; }
   case 'air': return fmAirBlock(F);
   case 'entry': return fmEntryBlock(F,it);
   case 'people': return fmPeople(F,it);

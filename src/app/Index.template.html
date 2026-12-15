@@ -466,6 +466,8 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 __GH_HEAD__<script>
 const SEED = __SEED__;
 const CREW_SEED = __CREW__;
+const alChTok = (c,z) => `${c} (${z})`;   // alert radio channel as it reads in the title
+const alChParts = t => String(t||'').split(' · ').map(x=>x.trim()).filter(Boolean);
 const ACTION_LABEL = {USED:'Used', RETURNED:'Returned', REPLACE:'Damaged / OOS', RESTOCKED:'Restocked', COUNT:'Check-off count', CHECK:'Truck check', TRANSFER:'Moved', ADMIN:'Admin change', CLOSED:'Closed out', REOPENED:'Reopened'};
 const ACTION_HELP = {
   USED:'Used on a call or training. Takes it off the On Hand count.',
@@ -1134,14 +1136,13 @@ home(){
   ${canCost()?'':'<!--'}<div class="card navcard" data-go="reports"><h3>Reports</h3><p>Totals and cost by incident, training or date range: end of a call or end of the year. Print or copy for reimbursement.</p><span class="tag">Open</span></div>${canCost()?'':'-->'}`;
 },
 alerts(){
-  const alRadio = F => { const z=S.al.rz||'FD MAIN', r=S.al.rrole||'Ops', sm='min-height:36px;padding:6px 11px;font-size:13px', open=S.al.radio!=null? S.al.radio : F.type==='INFO';
+  const alRadio = F => { const z=S.al.rz||'FD MAIN', sm='min-height:36px;padding:6px 11px;font-size:13px', open=S.al.radio!=null? S.al.radio : F.type==='INFO';
     if(!open) return `<button class="btn" id="alRadioOpen" style="margin-top:8px">📻 Add a radio channel</button>`;
     return `<div class="alradio" style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)">
       <div class="row" style="justify-content:space-between"><b style="font-size:14px">📻 Add a radio channel to the title</b><button class="fmx" id="alRadioClose" aria-label="Hide">✕</button></div>
-      <p class="muted" style="font-size:12px;margin:2px 0 6px">Pick who it's for, the zone, then the channel. Tap more to add more.</p>
-      <div class="fmchips fmq"><span class="muted" style="font-size:12.5px;align-self:center">For:</span>${['Command','Ops','Tactical','Rescue','Medical','Rehab','All crews'].map(n=>`<button class="chip ${n===r?'on':''}" data-alrr="${n}" style="${sm}">${n}</button>`).join('')}</div>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px">Pick the zone, then the channel. Tap more to add more; tap a lit one to take it off.</p>
       <div class="fmchips fmq"><span class="muted" style="font-size:12.5px;align-self:center">Zone:</span>${Object.keys(FM_RADIO).map(n=>`<button class="chip ${n===z?'on':''}" data-alrz="${esc(n)}" style="${sm}">${esc(n)}</button>`).join('')}</div>
-      <div class="fmchips fmq">${FM_RADIO[z].map(c=>`<button class="chip" data-alrc="${esc(c)}" style="${sm}">${esc(c)}</button>`).join('')}</div></div>`; };
+      <div class="fmchips fmq">${FM_RADIO[z].map(c=>{ const on=alChParts(F.title).includes(alChTok(c,z)); return `<button class="chip ${on?'on':''}" data-alrc="${esc(c)}" style="${sm}">${on?'✓ ':''}${esc(c)}</button>`; }).join('')}</div></div>`; };
   if(!alertsOn()) return `<h1>Alerts</h1><div class="empty">Alerts need the latest Google update (Code.gs). Ask Chief Savage or Chad Lobo.</div>`;
   const all=liveAlerts(), act=all.filter(a=>a.active), pin=act.filter(a=>a.pinned).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))),
     rest=act.filter(a=>!a.pinned).sort(byPri), ended=all.filter(a=>!a.active).sort((a,b)=>String(b.endedAt||b.createdAt).localeCompare(String(a.endedAt||a.createdAt))).slice(0,8);
@@ -2373,10 +2374,10 @@ alerts(){
   document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{ keep(); F.type=b.dataset.alt; if(!['INFO','CONDITION'].includes(F.type)) F.pinned=false; render(); });
   const rOpen=$('#alRadioOpen'), rClose=$('#alRadioClose');
   if(rOpen) rOpen.onclick=()=>{ keep(); S.al.radio=true; render(); }; if(rClose) rClose.onclick=()=>{ keep(); S.al.radio=false; render(); };
-  document.querySelectorAll('[data-alrr]').forEach(b=>b.onclick=()=>{ keep(); S.al.rrole=b.dataset.alrr; render(); });
   document.querySelectorAll('[data-alrz]').forEach(b=>b.onclick=()=>{ keep(); S.al.rz=b.dataset.alrz; render(); });
-  document.querySelectorAll('[data-alrc]').forEach(b=>b.onclick=()=>{ keep(); S.al.radio=true; const z=S.al.rz||'FD MAIN', r=S.al.rrole||'Ops',
-    add=`${r==='All crews'?'All':r} on ${b.dataset.alrc} (${z})`, t=F.title.trim(), nt=t? t+' · '+add : add;
+  document.querySelectorAll('[data-alrc]').forEach(b=>b.onclick=()=>{ keep(); S.al.radio=true; const z=S.al.rz||'FD MAIN', add=alChTok(b.dataset.alrc,z), parts=alChParts(F.title);
+    if(parts.includes(add)){ F.title=parts.filter(x=>x!==add).join(' · '); render(); return; }   // tap a lit channel = take it off
+    const t=F.title.trim(), nt=t? t+' · '+add : add;
     if(nt.length>120){ toast('Title is full – put more channels in Details'); F.body=(F.body.trim()? F.body.trim()+'\n' : '')+add; } else F.title=nt;
     render(); });
   document.querySelectorAll('[data-almin]').forEach(b=>b.onclick=()=>{ keep(); F.mins=Number(b.dataset.almin); F.at=''; render(); });
