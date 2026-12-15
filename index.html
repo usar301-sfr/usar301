@@ -466,7 +466,7 @@ table.rp tr.tot td{border-top:2px solid var(--ink,#222);border-bottom:none;font-
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script>window.USAR301_BUILD="1797299853";
+<script>window.USAR301_BUILD="1797300116";
 (function(){ // auto-update: if a newer version is on GitHub, load it (skips while a pop-up is open)
   function chk(){ try{ if(location.protocol!=='https:'||document.querySelector('#sheet.open')) return; var u=location.pathname;
     fetch(u+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){ var m=t.match(/USAR301_BUILD="(\d+)"/);
@@ -1144,6 +1144,14 @@ home(){
   ${canCost()?'':'<!--'}<div class="card navcard" data-go="reports"><h3>Reports</h3><p>Totals and cost by incident, training or date range: end of a call or end of the year. Print or copy for reimbursement.</p><span class="tag">Open</span></div>${canCost()?'':'-->'}`;
 },
 alerts(){
+  const alRadio = F => { const z=S.al.rz||'FD MAIN', r=S.al.rrole||'Ops', sm='min-height:36px;padding:6px 11px;font-size:13px', open=S.al.radio!=null? S.al.radio : F.type==='INFO';
+    if(!open) return `<button class="btn" id="alRadioOpen" style="margin-top:8px">📻 Add a radio channel</button>`;
+    return `<div class="alradio" style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)">
+      <div class="row" style="justify-content:space-between"><b style="font-size:14px">📻 Add a radio channel to the title</b><button class="fmx" id="alRadioClose" aria-label="Hide">✕</button></div>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px">Pick who it's for, the zone, then the channel. Tap more to add more.</p>
+      <div class="fmchips fmq"><span class="muted" style="font-size:12.5px;align-self:center">For:</span>${['Command','Ops','Tactical','Rescue','Medical','Rehab','All crews'].map(n=>`<button class="chip ${n===r?'on':''}" data-alrr="${n}" style="${sm}">${n}</button>`).join('')}</div>
+      <div class="fmchips fmq"><span class="muted" style="font-size:12.5px;align-self:center">Zone:</span>${Object.keys(FM_RADIO).map(n=>`<button class="chip ${n===z?'on':''}" data-alrz="${esc(n)}" style="${sm}">${esc(n)}</button>`).join('')}</div>
+      <div class="fmchips fmq">${FM_RADIO[z].map(c=>`<button class="chip" data-alrc="${esc(c)}" style="${sm}">${esc(c)}</button>`).join('')}</div></div>`; };
   if(!alertsOn()) return `<h1>Alerts</h1><div class="empty">Alerts need the latest Google update (Code.gs). Ask Chief Savage or Chad Lobo.</div>`;
   const all=liveAlerts(), act=all.filter(a=>a.active), pin=act.filter(a=>a.pinned).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))),
     rest=act.filter(a=>!a.pinned).sort(byPri), ended=all.filter(a=>!a.active).sort((a,b)=>String(b.endedAt||b.createdAt).localeCompare(String(a.endedAt||a.createdAt))).slice(0,8);
@@ -1159,6 +1167,7 @@ alerts(){
     <div class="seg" style="flex-wrap:wrap">${ALERT_PRI.slice().reverse().map(k=>`<button data-alt="${k}" class="${F.type===k?'on':''}">${ALERT_T[k].ic} ${ALERT_T[k].l}</button>`).join('')}</div>
     <p class="muted" style="font-size:12.5px;margin:6px 0 0">${{INFO:'Standing information, e.g. radio channels.',CONDITION:'A condition everyone must know, e.g. heat, weather, a hazard on scene.',URGENT:'Act now. Shows in red at the top of every screen.',TIMER:'Counts down and ends by itself, e.g. crew rotation, rehab.',PAR:'Everyone taps OK or Need help. Stays up until you end it.'}[F.type]}</p>
     <label class="f" for="alTitle">Title <span class="req">(required)</span></label><input class="in" id="alTitle" maxlength="120" value="${esc(F.title)}" placeholder="${{INFO:'e.g. Ops on 8-TAC 2 · Command on 8-TAC 1',CONDITION:'e.g. Heat index 105 – rehab every 30 min',URGENT:'e.g. Evacuate the collapse zone now',TIMER:'e.g. Rotate shoring crews',PAR:'e.g. PAR – all crews'}[F.type]}">
+    ${alRadio(F)}
     <label class="f" for="alBody">Details (optional)</label><textarea class="in" id="alBody" rows="3">${esc(F.body)}</textarea>
     ${canPin?`<label class="chk"><input type="checkbox" id="alPin" ${F.pinned?'checked':''}> 📌 Pin this – stays at the top (radio channels, standing info)</label>`:''}
     ${F.type==='TIMER'?`<label class="f">How long?</label><div class="chips">${[5,10,15,20,30,45,60].map(m=>`<button class="chip ${!F.at&&F.mins===m?'on':''}" data-almin="${m}">${m} min</button>`).join('')}</div>
@@ -2698,6 +2707,14 @@ alerts(){
   const F=S.al.form, keep=()=>{ const a=$('#alTitle'), b=$('#alBody'), p=$('#alPin'), t=$('#alAt'); if(a) F.title=a.value; if(b) F.body=b.value; if(p) F.pinned=p.checked; if(t) F.at=t.value; };
   ['#alTitle','#alBody','#alPin','#alAt'].forEach(q=>{ const e=$(q); if(e) e.oninput=e.onchange=keep; });
   document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{ keep(); F.type=b.dataset.alt; if(!['INFO','CONDITION'].includes(F.type)) F.pinned=false; render(); });
+  const rOpen=$('#alRadioOpen'), rClose=$('#alRadioClose');
+  if(rOpen) rOpen.onclick=()=>{ keep(); S.al.radio=true; render(); }; if(rClose) rClose.onclick=()=>{ keep(); S.al.radio=false; render(); };
+  document.querySelectorAll('[data-alrr]').forEach(b=>b.onclick=()=>{ keep(); S.al.rrole=b.dataset.alrr; render(); });
+  document.querySelectorAll('[data-alrz]').forEach(b=>b.onclick=()=>{ keep(); S.al.rz=b.dataset.alrz; render(); });
+  document.querySelectorAll('[data-alrc]').forEach(b=>b.onclick=()=>{ keep(); S.al.radio=true; const z=S.al.rz||'FD MAIN', r=S.al.rrole||'Ops',
+    add=`${r==='All crews'?'All':r} on ${b.dataset.alrc} (${z})`, t=F.title.trim(), nt=t? t+' · '+add : add;
+    if(nt.length>120){ toast('Title is full – put more channels in Details'); F.body=(F.body.trim()? F.body.trim()+'\n' : '')+add; } else F.title=nt;
+    render(); });
   document.querySelectorAll('[data-almin]').forEach(b=>b.onclick=()=>{ keep(); F.mins=Number(b.dataset.almin); F.at=''; render(); });
   document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>go(b.dataset.go2));
   const sd=$('#alSend'); if(sd) sd.onclick=async()=>{ keep(); if(!F.title.trim()){ toast('Give the alert a title'); $('#alTitle').focus(); return; }
