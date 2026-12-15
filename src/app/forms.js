@@ -75,12 +75,12 @@ function airBanner(F){ const a=airState(F);
 
 // ---- our gas monitors (edit this list when we get the sensor sets) ----
 const FM_MONITORS = [
-  {name:'RAE Systems MultiRAE (5-gas)', where:'USAR 301 – Work Bench Upper', sensors:'O₂ · LEL · CO · H₂S · PID'}
+  {name:'RAE Systems MultiRAE (5-gas)', short:'MultiRAE', where:'USAR 301 – Work Bench Upper', sensors:'O₂ · LEL · CO · H₂S · PID'},
+  {name:'Blackline Safety monitor', short:'Blackline', where:'Several units', note:'Sensors vary by unit – write the unit number or serial on the form.'}
 ];
 
 // ---- form layouts ----
 const YN = (k,l) => ({k,l,t:'yn'});
-const fmMon1 = () => FM_MONITORS.length===1? FM_MONITORS[0].name : '';
 const fmAddH = (t,h) => { const m=/^(\d{1,2}):(\d{2})/.exec(t||fmNowT()); if(!m) return ''; const H=(+m[1]+h)%24; return String(H).padStart(2,'0')+':'+m[2]; };
 const FM_SPEC = {
  trench:{ title:'Trench Rescue Tactical Worksheet', short:'Trench', src:'SC-TF1 Ops Manual App. U (draft) + USAR 301 additions', sec:[
@@ -98,7 +98,7 @@ const FM_SPEC = {
     YN('water','Water / pump'),{k:'soil',l:'Soil conditions',t:'pick',o:['Type A','Type B','Type C','Unknown']},
     YN('ugas','Utilities – gas'),YN('uelec','Utilities – electrical'),YN('uwat','Utilities – water')]},
   {h:'Air monitoring', note:'Entry limits: O₂ 19.5–23.5% · LEL under 10% · CO under 35 ppm · H₂S 10 ppm or less.', it:[
-    {k:'mon',l:'Meter used',t:'mon',pre:fmMon1},YN('bump','Bump tested today'),{t:'air'}]},
+    {k:'mon',l:'Meter used',t:'mon'},YN('bump','Bump tested today'),{t:'air'}]},
   {h:'Operations', it:[YN('brief','Pre-entry briefing'),{k:'prim',l:'Primary shoring',ch:['Pneumatic struts','Timber struts','Screw jacks','Hydraulic shores','Trench box','Panels + struts']},{k:'secd',l:'Secondary shoring',ch:['Pneumatic struts','Timber struts','Screw jacks','Hydraulic shores','Trench box','Panels + struts']},{k:'tab',l:'Tab data'},
     YN('edge2','Edge protection'),YN('gird','Girders / bridging'),YN('vent','Ventilation'),YN('perim','Perimeter control'),YN('light','Lighting'),YN('loto','Lockout / tagout')]},
   {h:'Communications', add:1, it:[{k:'chan',l:'Radio channel / talkgroup'},{k:'cmeth',l:'With rescuers in the trench',t:'multi',o:['Radio','Voice','Hard line']}]},
@@ -133,7 +133,7 @@ const FM_SPEC = {
     YN('resq','Rescue equipment available'),{k:'resqT',l:'Rescue equipment type',t:'multi',oth:1,o:['Tripod','Davit arm','Mechanical advantage','SKED','Stokes basket','Wristlets / harness','SCBA / SAR']},YN('standby','Standby personnel used'),{k:'standbyN',crew:1,l:'Standby name(s)'},
     YN('cpr','CPR-trained person available'),{k:'cprN',crew:1,l:'CPR-trained name(s)'}]},
   {h:'Atmospheric monitoring', note:'Acceptable entry: O₂ 19.5–23.5% · LFL under 10% · CO under 35 ppm · H₂S 10 ppm or less · PH₃ 0.3 or less · NH₃ 25 or less. First reading = pre-entry. Test every ½ hour unless the entrant wears the meter.', it:[
-    {k:'mon',l:'Meter used',t:'mon',pre:fmMon1},YN('cal','Monitor calibrated'),{k:'calD',l:'Date calibrated',t:'date'},YN('func','Monitor functioning correctly'),
+    {k:'mon',l:'Meter used',t:'mon'},YN('cal','Monitor calibrated'),{k:'calD',l:'Date calibrated',t:'date'},YN('func','Monitor functioning correctly'),
     YN('bump','Bump tested against known gas'),YN('cont','Entrant wears the meter continuously'),{t:'air'}]},
   {h:'Entrants & attendants', note:'Each person signs: “I have been trained for the confined space job duties assigned and agree with the conditions on the permit.”', it:[
     {k:'entrants',l:'Entrant(s)',t:'people'},{k:'attend',l:'Attendant(s)',t:'people'},{t:'entry', roles:[], add:1}]},
@@ -157,7 +157,7 @@ function fmItem(F,it){ const v=F.f[it.k]??'', A=it.add?' <span class="tag" style
   case 'pick': return `<div class="${it.half?'':'full'}">${lab}<div class="fmchips">${it.o.map(o=>`<button class="chip ${v===o?'on':''}" data-pk="${it.k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   case 'multi': { const a=Array.isArray(v)?v:[]; return `<div class="full">${lab}<div class="fmchips">${it.o.map(o=>`<button class="chip ${a.includes(o)?'on':''}" data-ml="${it.k}" data-v="${esc(o)}">${a.includes(o)?'✓ ':''}${esc(o)}</button>`).join('')}</div>${it.oth?`<input class="in" data-fk="${it.k}_o" placeholder="Other – type it" value="${esc(F.f[it.k+'_o']||'')}" style="margin-top:6px">`:''}</div>`; }
   case 'area': return `<div class="full">${lab}<textarea class="in" rows="3" data-fk="${it.k}">${esc(v)}</textarea></div>`;
-  case 'mon': return `<div class="full">${lab}<input class="in" data-fk="${it.k}" list="fmMonList" placeholder="Pick or type the meter" value="${esc(v)}"><datalist id="fmMonList">${FM_MONITORS.map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist></div>`;
+  case 'mon': return `<div class="full">${lab}<input class="in" data-fk="${it.k}" list="fmMonList" placeholder="Pick or type the meter" value="${esc(v)}"><datalist id="fmMonList">${FM_MONITORS.map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist><div class="fmchips fmq">${FM_MONITORS.map(m=>`<button class="chip ${v===m.name?'on':''}" data-qk="${it.k}" data-v="${esc(m.name)}">${esc(m.short||m.name)}</button>`).join('')}</div></div>`;
   case 'air': return fmAirBlock(F);
   case 'entry': return fmEntryBlock(F,it);
   case 'people': return fmPeople(F,it);
@@ -199,6 +199,14 @@ function fmAuth(F){ if(F.f.authT) return `<div class="full fmair ok">✅ Entry a
   return `<div class="full"><label class="f">Entry Supervisor</label><input class="in" data-fk="supN" list="fmCrew" value="${esc(F.f.supN||'')}"><button class="btn dark block" id="fmAuthGo" style="margin-top:10px">Authorize entry</button>
   <p class="muted" style="font-size:12.5px;margin:6px 0 0">Needs a pre-entry reading within limits and at least one entrant and attendant signed.</p></div>`; }
 
+// ---- Mark all Yes: fills only unanswered Yes/No/NA rows of a section (never the hazard rows); Undo clears just those ----
+const FM_NOALL=['cont']; // 'entrant wears the meter' changes the re-test timer – always answer it on purpose
+const fmYnKeys = s => s.it.filter(it=>it.t==='yn'&&!FM_NOALL.includes(it.k)).map(it=>it.k);
+function fmAllYes(F,s,si){ const ks=fmYnKeys(s); if(ks.length<2) return '';
+  const did=(F.ay&&F.ay[si])||[], und=did.filter(k=>F.f[k]==='Yes');
+  if(und.length) return `<button class="chip" data-ayu="${si}" style="min-height:36px;padding:6px 12px;font-size:13px">↩ Undo all Yes</button>`;
+  const open=ks.filter(k=>!F.f[k]).length;
+  return open? `<button class="chip" data-ay="${si}" style="min-height:36px;padding:6px 12px;font-size:13px">✓ Mark ${open===ks.length?'all':'the rest'} Yes</button>` : ''; }
 // ---- views ----
 function fmReference(){
   const row=(a,b)=>`<tr><td class="l">${a}</td><td class="l">${b}</td></tr>`;
@@ -208,7 +216,7 @@ function fmReference(){
   <div class="card"><h3 style="margin:0 0 6px">Our meters</h3>${FM_MONITORS.map(m=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(m.name)}</b><div class="muted" style="font-size:13px">${esc(m.where)}</div><div style="font-size:13.5px">${m.sensors?'Sensors: '+esc(m.sensors):esc(m.note)}</div></div>`).join('')}
     <div class="fmtw" style="margin-top:8px"><table class="fmt"><tr><th style="text-align:left">Sensor</th><th style="text-align:left">Finds</th></tr>
       ${row('O₂','Oxygen deficiency / enrichment')}${row('LEL','Fire and explosion (flammable gas)')}${row('CO','Exhaust and combustion')}${row('H₂S','Sewage and decomposition')}${row('PID','Chemical and fuel vapors (VOCs)')}</table></div>
-    <p class="muted" style="font-size:12.5px;margin:8px 0 0">Our meters carry all five sensors. PID has no single entry number – any rise above the clean-air reading means find the source before entry.</p></div>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">The MultiRAE carries all five sensors; Blackline units vary – check the unit. PID has no single entry number – any rise above the clean-air reading means find the source before entry.</p></div>
   <div class="card"><h3 style="margin:0 0 6px">Using the meter</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.45">
     <li>Bump test before the day’s use; note the last calibration date.</li>
     <li>Test in this order: <b>O₂ → flammables → toxics</b>.</li>
@@ -241,7 +249,7 @@ form(){ const F=fmCur(); if(!F) return `<h1>Form not found</h1><div class="empty
   const P=FM_SPEC[F.type];
   return `<h1 style="font-size:22px">${esc(P.title)}${F.status==='done'?' <span class="tag">Closed</span>':''}</h1><p class="sub" style="margin-top:-4px">Saves as you type · on this phone</p>
   <datalist id="fmCrew">${[...new Set((S.crew||[]).map(c=>c.name))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-  ${P.sec.map(s=>`<div class="card fmsec"><h3>${esc(s.h)}${s.add?' <span class="tag" style="font-size:10.5px;padding:1px 7px">added</span>':''}</h3>${s.note?`<p class="fmnote">${esc(s.note)}</p>`:''}
+  ${P.sec.map((s,si)=>`<div class="card fmsec"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">${esc(s.h)}${s.add?' <span class="tag" style="font-size:10.5px;padding:1px 7px">added</span>':''}</span>${fmAllYes(F,s,si)}</h3>${s.note?`<p class="fmnote">${esc(s.note)}</p>`:''}
     ${s.it.some(it=>!it.t||['date','time','num','pick','area','mon'].includes(it.t)) && !s.it.some(it=>['yn','hz'].includes(it.t)) ? `<div class="fmgrid">${s.it.map(it=>fmItem(F,it)).join('')}</div>`
       : s.it.map(it=>['yn','hz'].includes(it.t)? fmItem(F,it) : `<div class="fmgrid">${fmItem(F,it)}</div>`).join('')}</div>`).join('')}
   <div class="card noprint"><button class="btn dark block" id="fmPrint">🖨️ Print / Save PDF</button>
@@ -279,6 +287,8 @@ form(){ const F=fmCur(); if(!F) return; const v=$('#view');
   v.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
     if(d.yn){ F.f[d.yn]= F.f[d.yn]===d.v? '' : d.v; keep(); }
     else if(d.pk){ F.f[d.pk]= F.f[d.pk]===d.v? '' : d.v; keep(); }
+    else if(d.ay!=null){ const s=FM_SPEC[F.type].sec[+d.ay], ks=fmYnKeys(s).filter(k=>!F.f[k]); ks.forEach(k=>F.f[k]='Yes'); F.ay=F.ay||{}; F.ay[d.ay]=ks; keep(); toast(ks.length+' marked Yes – change any that aren’t'); }
+    else if(d.ayu!=null){ ((F.ay||{})[d.ayu]||[]).forEach(k=>{ if(F.f[k]==='Yes') F.f[k]=''; }); delete F.ay[d.ayu]; keep(); }
     else if(d.qk){ F.f[d.qk]= F.f[d.qk]===d.v? '' : d.v; keep(); }
     else if(d.tp){ const t=fmAddH(F.f.entryT,+d.h); F.f[d.tp]= F.f[d.tp]===t? '' : t; keep(); }
     else if(d.alvl!=null){ S.fm.lvl= S.fm.lvl===d.alvl? '' : d.alvl; // no re-render: keep what was typed in the reading
