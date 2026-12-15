@@ -82,6 +82,8 @@ const FM_MONITORS = [
 // ---- form layouts ----
 const YN = (k,l) => ({k,l,t:'yn'});
 const fmAddH = (t,h) => { const m=/^(\d{1,2}):(\d{2})/.exec(t||fmNowT()); if(!m) return ''; const H=(+m[1]+h)%24; return String(H).padStart(2,'0')+':'+m[2]; };
+// ---- APX 6000XE zones / channels (2026 radio handout; PD and secure zones left out) ----
+const FM_RADIO = {"FD MAIN": ["SFD DISPATCH", "FIRE OPS", "OPS 2", "OPS 3", "OPS 4", "OPS 5", "OPS 6", "EMS Ops", "DC FIRE OPS", "E/F INCIDENT 3", "E/F INCIDENT 5", "SFD DIR 1", "DOR SVL MED", "SC AIR 3", "SC REGION 06", "8 SC TAC 5", "REGROUP"], "DORCH CNTY": ["F/E DISPATCH", "EMS OPS", "FIRE OPS", "F/E INCIDENT 3", "F/E INCIDENT 4", "F/E INCIDENT 5", "F/E INCIDENT 6", "F/E INCIDENT 7", "F/E INCIDENT 8", "DORCALL", "DD4 OPS", "DD4 TRANS"], "BERK CNTY": ["F/E DISPATCH", "F/E OPS", "INCIDENT-4", "INCIDENT-5", "INCIDENT-6", "INCIDENT-7", "INCIDENT-8", "INCIDENT-9", "INCIDENT-10", "INCIDENT-11", "INCIDENT-12", "GOOSE CRK FIRE", "GCFD INC-1", "GCFD INC-2", "HANAHAN FD", "HANAHAN FG"], "CC Common": ["Harbor", "FIRE CMN", "EMS CMN", "EMD OPS", "AIR 2 Ground", "SC AIR 1", "SC AIR 2", "SC AIR 3"], "SC FIRE": ["SC FIRE 1", "SC FIRE 2", "SC FIRE OPS", "MOT NET", "MOT COM"], "8SCTAC": ["8CALL90", "8TAC91", "8TAC92", "8TAC93", "8TAC94", "8SCTAC 1", "8SCTAC 2", "8SCTAC 3", "8SCTAC 4", "8SCTAC 5", "8SCDTAC4", "8SCDTAC5"], "8SCDIR": ["8SCDIR 1", "8SCDIR 2", "8SCDIR 3", "8SCDIR 4", "8SCDIR 5"]};
 const FM_SPEC = {
  trench:{ title:'Trench Rescue Tactical Worksheet', short:'Trench', src:'SC-TF1 Ops Manual App. U (draft) + USAR 301 additions', sec:[
   {h:'Incident', it:[{k:'date',l:'Date',t:'date',pre:fmToday,half:1},{k:'onscene',l:'On-scene time',t:'time',pre:fmNowT,half:1},
@@ -101,7 +103,7 @@ const FM_SPEC = {
     {k:'mon',l:'Meter used',t:'mon'},YN('bump','Bump tested today'),{t:'air'}]},
   {h:'Operations', it:[YN('brief','Pre-entry briefing'),{k:'prim',l:'Primary shoring',ch:['Pneumatic struts','Timber struts','Screw jacks','Hydraulic shores','Trench box','Panels + struts']},{k:'secd',l:'Secondary shoring',ch:['Pneumatic struts','Timber struts','Screw jacks','Hydraulic shores','Trench box','Panels + struts']},{k:'tab',l:'Tab data'},
     YN('edge2','Edge protection'),YN('gird','Girders / bridging'),YN('vent','Ventilation'),YN('perim','Perimeter control'),YN('light','Lighting'),YN('loto','Lockout / tagout')]},
-  {h:'Communications', add:1, it:[{k:'chan',l:'Radio channel / talkgroup'},{k:'cmeth',l:'With rescuers in the trench',t:'multi',o:['Radio','Voice','Hard line']}]},
+  {h:'Communications', add:1, it:[{k:'chan',l:'Radio channel / talkgroup',t:'radio'},{k:'cmeth',l:'With rescuers in the trench',t:'multi',o:['Radio','Voice','Hard line']}]},
   {h:'Scene management', it:[{k:'ic',crew:1,l:'Incident Commander',half:1},{k:'so',crew:1,l:'Safety Officer',half:1,add:1},{k:'rl',crew:1,l:'Rescue Leader',half:1},{k:'panel',crew:1,l:'Panel Team Lead',half:1},
     {k:'shl',crew:1,l:'Shoring Team Lead',half:1},{k:'cut',crew:1,l:'Cutting / Supplemental Station',half:1},{k:'ropes',crew:1,l:'Removal / Ropes',half:1},
     {k:'rit',crew:1,l:'RIT / backup rescue team',half:1,add:1},{k:'ritloc',l:'RIT staged at',add:1}]},
@@ -119,7 +121,7 @@ const FM_SPEC = {
     {k:'space',l:'Confined space name / ID',ch:['Manhole','Vault','Tank','Pit','Silo / hopper','Pipe / culvert','Lift station','Training prop']},{k:'loc',l:'Location',pre:()=>S.ctx.details||''},
     {k:'reason',l:'Reason for entry',t:'pick',o:['Rescue','Recovery','Training','Other'],add:1,pre:()=>S.ctx.kind==='Training'?'Training':''},{k:'reasonTx',l:'Reason details'},
     {k:'epoint',l:'Entry point',t:'multi',o:['Top','Bottom','Side']},{k:'comm',l:'Communication used',t:'multi',o:['Voice','Hand signal','Radio','Other']},
-    {k:'chan',l:'Radio channel',add:1}]},
+    {k:'chan',l:'Radio channel',t:'radio',add:1}]},
   {h:'Atmospheric hazards', it:[{k:'athz',l:'Present or potentially present',t:'multi',o:['O₂ deficient <19.5%','O₂ enriched ≥23.5%','Airborne combustible dust','Flammable gas/vapor ≥10% LFL','Toxic gas/vapor ≥PEL','Other']},
     {k:'atctl',l:'Control',t:'multi',o:['Test before entry','Continuous monitoring','Natural ventilation','Forced-air ventilation','Other']}]},
   {h:'Engulfment & entrapment', it:[{k:'enhz',l:'Present or potentially present',t:'multi',o:['Flowing material','Hung up / bridged / crusted material','Inwardly converging walls','Sloping floors','Other']},
@@ -158,6 +160,10 @@ function fmItem(F,it){ const v=F.f[it.k]??'', A=it.add?' <span class="tag" style
   case 'multi': { const a=Array.isArray(v)?v:[]; return `<div class="full">${lab}<div class="fmchips">${it.o.map(o=>`<button class="chip ${a.includes(o)?'on':''}" data-ml="${it.k}" data-v="${esc(o)}">${a.includes(o)?'✓ ':''}${esc(o)}</button>`).join('')}</div>${it.oth?`<input class="in" data-fk="${it.k}_o" placeholder="Other – type it" value="${esc(F.f[it.k+'_o']||'')}" style="margin-top:6px">`:''}</div>`; }
   case 'area': return `<div class="full">${lab}<textarea class="in" rows="3" data-fk="${it.k}">${esc(v)}</textarea></div>`;
   case 'mon': return `<div class="full">${lab}<input class="in" data-fk="${it.k}" list="fmMonList" placeholder="Pick or type the meter" value="${esc(v)}"><datalist id="fmMonList">${FM_MONITORS.map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist><div class="fmchips fmq">${FM_MONITORS.map(m=>`<button class="chip ${v===m.name?'on':''}" data-qk="${it.k}" data-v="${esc(m.name)}">${esc(m.short||m.name)}</button>`).join('')}</div></div>`;
+  case 'radio': { const z=(S.fm&&S.fm.rz)||'FD MAIN', sm='min-height:36px;padding:6px 11px;font-size:13px';
+    return `<div class="full">${lab}<input class="in" data-fk="${it.k}" placeholder="Pick a zone, then a channel – or type it" value="${esc(v)}">
+    <div class="fmchips fmq"><span class="muted" style="font-size:12.5px;align-self:center">Zone:</span>${Object.keys(FM_RADIO).map(n=>`<button class="chip ${n===z?'on':''}" data-rz="${esc(n)}" style="${sm}">${esc(n)}</button>`).join('')}</div>
+    <div class="fmchips fmq">${FM_RADIO[z].map(c=>{ const t=z+' · '+c; return `<button class="chip ${v===t?'on':''}" data-qk="${it.k}" data-v="${esc(t)}" style="${sm}">${esc(c)}</button>`; }).join('')}</div></div>`; }
   case 'air': return fmAirBlock(F);
   case 'entry': return fmEntryBlock(F,it);
   case 'people': return fmPeople(F,it);
@@ -289,6 +295,7 @@ form(){ const F=fmCur(); if(!F) return; const v=$('#view');
     else if(d.pk){ F.f[d.pk]= F.f[d.pk]===d.v? '' : d.v; keep(); }
     else if(d.ay!=null){ const s=FM_SPEC[F.type].sec[+d.ay], ks=fmYnKeys(s).filter(k=>!F.f[k]); ks.forEach(k=>F.f[k]='Yes'); F.ay=F.ay||{}; F.ay[d.ay]=ks; keep(); toast(ks.length+' marked Yes – change any that aren’t'); }
     else if(d.ayu!=null){ ((F.ay||{})[d.ayu]||[]).forEach(k=>{ if(F.f[k]==='Yes') F.f[k]=''; }); delete F.ay[d.ayu]; keep(); }
+    else if(d.rz){ S.fm.rz=d.rz; keep(); }
     else if(d.qk){ F.f[d.qk]= F.f[d.qk]===d.v? '' : d.v; keep(); }
     else if(d.tp){ const t=fmAddH(F.f.entryT,+d.h); F.f[d.tp]= F.f[d.tp]===t? '' : t; keep(); }
     else if(d.alvl!=null){ S.fm.lvl= S.fm.lvl===d.alvl? '' : d.alvl; // no re-render: keep what was typed in the reading
